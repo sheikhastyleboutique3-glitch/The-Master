@@ -27,6 +27,7 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
       - name: Version
         run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Logic tests
@@ -58,7 +59,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "${KEYSTORE_FILE:-}" ]; then ./gradlew assembleRelease --no-daemon; else ./gradlew assembleDebug --no-daemon; fi
+          TASK=assembleDebug; [ -n "${KEYSTORE_FILE:-}" ] && TASK=assembleRelease
+          for i in 1 2 3; do ./gradlew "$TASK" --no-daemon && exit 0; echo "attempt $i failed (often a Maven rate limit); retrying in $((i*30))s"; sleep $((i*30)); done
+          exit 1
       - name: Collect APK
         run: |
           if [ -n "${KEYSTORE_FILE:-}" ]; then SRC=android/app/build/outputs/apk/release/app-release.apk; KIND=release; else SRC=android/app/build/outputs/apk/debug/app-debug.apk; KIND=debug; fi
