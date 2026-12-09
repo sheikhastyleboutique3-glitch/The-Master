@@ -10,7 +10,17 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        id: co
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Fallback checkout (tarball)
+        if: steps.co.outcome == 'failure'
+        run: |
+          for ref in "$GITHUB_SHA" "$GITHUB_REF_NAME"; do
+            if curl -fsSL "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$ref" -o src.tgz; then tar -xzf src.tgz --strip-components=1 && rm src.tgz && echo "source from $ref" && exit 0; fi
+          done
+          exit 1
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
