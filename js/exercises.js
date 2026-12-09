@@ -7,7 +7,7 @@
   /* ---------- Schulte (attention) ---------- */
   A.ex.schulte = (box, o, fin) => {
     const n = [3, 4, 4, 5, 5][o.diff - 1], N = n * n; let next = 1, err = 0; const t0 = performance.now();
-    const info = h('div', { class: 'muted center' }, t('ex_schulte_go', 1));
+    const info = h('div', { class: 'muted center', 'aria-live': 'polite' }, t('ex_schulte_go', 1));
     const g = h('div', { class: 'grid', style: 'grid-template-columns:repeat(' + n + ',1fr)' });
     A.shuffle([...Array(N)].map((_, i) => i + 1)).forEach((v) => {
       const b = h('button', { class: 'cell', dir: 'ltr', onclick: () => {
@@ -107,16 +107,17 @@
   /* ---------- Breathing (regulation) ---------- */
   A.ex.breathing = (box, o, fin) => {
     const cycles = 2 + o.diff, PH = 4000, total = cycles * 4, names = ['br_in', 'br_hold', 'br_out', 'br_hold'];
-    const circle = h('div', { class: 'breath' }), label = h('div', { class: 'big' }, t('br_ready')), seen = new Set(), devs = []; let start = null, early = 0, late = 0;
+    const circle = h('div', { class: 'breath' }), label = h('div', { class: 'big', 'aria-live': 'polite' }, t('br_ready')), seen = new Set(), devs = []; let start = null, early = 0, late = 0, lastP = -1;
     const tap = h('button', { class: 'btn gold wide', onclick: () => {
       if (start == null) { start = performance.now(); A.every(loop, 100); return; }
       const ms = performance.now() - start, b = Math.round(ms / PH); if (b < 1 || b > total || seen.has(b)) return;
       seen.add(b); const d = (ms - b * PH) / 1000; devs.push(Math.abs(d)); if (d > 0.7) late++; else if (d < -0.7) early++; tap.classList.add('ok'); A.after(() => tap.classList.remove('ok'), 150);
     } }, t('br_tap'));
-    box.append(h('div', { class: 'stage center' }, circle, label, h('div', { class: 'muted' }, t('br_hint')), tap));
+    box.append(h('div', { class: 'stage center' }, circle, label, h('div', { class: 'muted' }, t('br_hint')), A.S.prefs.haptics ? h('div', { class: 'muted small' }, t('br_haptic')) : null, tap));
     function loop() {
       const ms = performance.now() - start, p = Math.floor(ms / PH);
       if (ms >= total * PH + 1200) { A.clearTimers(); const missed = total - seen.size; const all = devs.concat(Array(missed).fill(2)); const score = BG.mean(all.map((d) => Math.max(0, 1 - d / 1.5))) * 100; return fin({ score, mistakes: f([late && { k: 'late', n: late }, early && { k: 'early', n: early }, missed && { k: 'missed', n: missed }]), detail: t('br_res', seen.size, total) }); }
+      if (p !== lastP) { lastP = p; if (p < total) A.buzz(p % 4 === 0 ? 120 : p % 4 === 2 ? 60 : 25); }
       const ph = p % 4; label.textContent = ms < total * PH ? t(names[ph]) : t('br_done'); circle.className = 'breath s' + ph;
     }
   };
@@ -209,6 +210,11 @@
       h('h3', {}, t('mistake_analysis')), res.mistakes.length ? h('ul', {}, res.mistakes.map((m) => h('li', {}, t('mk_' + m.k, m.n)))) : h('p', { class: 'good' }, t('no_mistakes')),
       h('h3', {}, t('recommend')), h('ul', {}, recs.map((r) => h('li', {}, r))),
       h('h3', {}, t('next_challenge')), h('p', {}, nl ? A.ltitle(nl) + ' · ' + t('s_academy') : (weak ? t('next_weak', t('sk_' + weak.skill)) : t('next_free'))),
+      A.provider('reasoning') ? h('div', { class: 'aibox' }, h('button', { class: 'btn small', onclick: async (ev) => {
+        ev.target.disabled = true; const holder = ev.target.parentNode;
+        try { const r = await A.aiCall('reasoning', [{ role: 'system', content: 'You are THE MASTER, a demanding but fair training coach. Analyse this training result in ' + { ar: 'Arabic', en: 'English', fr: 'French' }[A.S.lang] + ' in at most 5 bullet points: what went wrong, why, and one concrete drill. Never diagnose or infer personality.' }, { role: 'user', content: JSON.stringify({ exercise: ex, score: sc, difficulty: entry.diff, mistakes: res.mistakes, detail: res.detail, criteria: info.en[3] }) }]); holder.append(h('p', { dir: 'auto' }, r || '–'), h('p', { class: 'muted small' }, t('rs_ai_note'))); }
+        catch (e) { A.toast(e.message); ev.target.disabled = false; }
+      } }, t('ai_debrief'))) : null,
       h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => A.runEx(box, ex, o, lessonId, back) }, t('retry')), nl && lessonId ? h('button', { class: 'btn gold', onclick: () => { A.pendingLesson = nl.id; A.go('academy'); } }, t('next')) : null, h('button', { class: 'btn', onclick: back || (() => A.go('command')) }, t('back')))));
     if (A.S.prefs.speak) A.speak(t('spoken_result', sc));
   };

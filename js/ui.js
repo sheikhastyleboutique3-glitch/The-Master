@@ -7,23 +7,47 @@
 
   const defaults = () => ({
     v: 1, lang: 'ar', name: '', onboarded: false, history: [], memory: [], goals: [],
-    prefs: { retentionDays: 365, speak: false, rate: 1, pitch: 1, voice: { ar: '', en: '', fr: '' } },
+    prefs: { retentionDays: 365, speak: false, rate: 1, pitch: 1, voice: { ar: '', en: '', fr: '' }, haptics: true, vault: false, aiSpeech: false },
+    srs: {},
     flags: { adaptive2: false, strictFillers: false, spacedReview: false },
     evo: { autoDiscovery: false, autoExperiment: false, proposals: [], versions: [], lastDiscovery: 0 },
-    net: { enabled: { openalex: true, wikipedia: true, huggingface: true, ai: true }, limits: { openalex: 50, wikipedia: 50, huggingface: 50, ai: 100 }, usage: {}, log: [], searches: [] },
-    providers: [], roles: {}, reports: [], audit: [], errors: [],
+    net: { enabled: { openalex: true, wikipedia: true, huggingface: true, ai: true, models: true, webhooks: true }, limits: { openalex: 50, wikipedia: 50, huggingface: 50, ai: 100, models: 5, webhooks: 100 }, usage: {}, log: [], searches: [] },
+    providers: [], roles: {}, reports: [], audit: [], errors: [], agents: [], chats: [], hooks: [], ui: {},
   });
 
-  function load() {
-    let S = defaults();
-    try { const raw = JSON.parse(localStorage.getItem(LS)); if (raw && typeof raw === 'object') BG.deepMerge(S, raw); } catch (e) { /* corrupt: start clean */ }
+  function hydrate(raw) {
+    const S = defaults();
+    if (raw && typeof raw === 'object') BG.deepMerge(S, raw);
     if (!S.evo.versions.length) S.evo.versions.push({ ver: BG.VERSION, ts: Date.now(), proposal: null, note: 'baseline', config: { flags: BG.clone(S.flags) } });
     const cut = Date.now() - S.prefs.retentionDays * 864e5;
     S.history = S.history.filter((h) => h.ts >= cut);
     return S;
   }
-  A.S = load();
-  A.save = () => { try { localStorage.setItem(LS, JSON.stringify(A.S)); } catch (e) { A.toast(A.t('err_storage')); } };
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LS)); } catch (e) { raw = null; }
+  if (raw && raw.vault && raw.vault.box) { A.S = hydrate({ lang: raw.lang, onboarded: true }); A.S.prefs.vault = true; A.locked = raw.vault; }
+  else A.S = hydrate(raw);
+
+  /* Vault: when enabled, everything except the language is AES-GCM encrypted at rest. */
+  let chain = Promise.resolve(), dirty = false;
+  A.save = () => {
+    if (A.locked) return;
+    if (A.S.prefs.vault && !A.vaultKey) return; // never write plaintext while the vault is meant to be on
+    if (A.S.prefs.vault && A.vaultKey) {
+      if (dirty) return; dirty = true;
+      chain = chain.then(async () => { dirty = false; const box = await BG.seal(A.vaultKey.key, A.S); localStorage.setItem(LS, JSON.stringify({ v: 1, lang: A.S.lang, vault: { salt: A.vaultKey.salt, box } })); }).catch(() => A.toast(A.t('err_storage')));
+      return;
+    }
+    try { localStorage.setItem(LS, JSON.stringify(A.S)); } catch (e) { A.toast(A.t('err_storage')); }
+  };
+  A.flush = () => chain;
+  A.unlockVault = async (pass) => {
+    const v = A.locked, k = await BG.vaultKey(pass, v.salt);
+    const data = await BG.open(k.key, v.box); // throws on wrong passphrase
+    A.vaultKey = k; A.S = hydrate(data); A.S.prefs.vault = true; A.locked = null; return true;
+  };
+  A.enableVault = async (pass) => { A.vaultKey = await BG.vaultKey(pass); A.S.prefs.vault = true; A.audit('vault_on'); A.save(); await A.flush(); };
+  A.disableVault = async () => { A.S.prefs.vault = false; A.vaultKey = null; A.audit('vault_off'); A.save(); };
 
   A.t = (k, ...r) => {
     let s = (I[A.S.lang] || {})[k];
@@ -54,6 +78,7 @@
   A.every = (fn, ms) => { const id = setInterval(fn, ms); A.timers.push(['i', id]); return id; };
   A.clearTimers = () => { A.timers.forEach(([k, id]) => (k === 't' ? clearTimeout(id) : clearInterval(id))); A.timers = []; };
   A.onLeave = (fn) => A.leave.push(fn);
+  const bus = {}; A.on = (ev, fn) => (bus[ev] = bus[ev] || []).push(fn); A.emit = (ev, d) => (bus[ev] || []).forEach((f) => { try { f(d); } catch (e) { /* ignore */ } });
 
   A.toast = (msg) => {
     const t = h('div', { class: 'toast', role: 'status' }, msg);
@@ -73,7 +98,7 @@
     document.body.append(ov); inp.focus();
   });
   A.audit = (a, d) => { A.S.audit.push({ ts: Date.now(), a, d: d || '' }); A.S.audit = A.S.audit.slice(-200); A.save(); };
-  A.rec = (on, kind) => { const r = document.getElementById('rec'); if (!r) return; r.classList.toggle('hidden', !on); r.textContent = on ? '● ' + A.t('recording') + (kind ? ' · ' + kind : '') : ''; if (on) A.audit('rec_on', kind); };
+  A.rec = (on, kind) => { A.emit('rec', on); const r = document.getElementById('rec'); if (!r) return; r.classList.toggle('hidden', !on); r.textContent = on ? '● ' + A.t('recording') + (kind ? ' · ' + kind : '') : ''; if (on) A.audit('rec_on', kind); };
   A.download = (name, obj) => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
     const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -96,6 +121,32 @@
     speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
   };
   A.SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+  A.native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  A.plugin = (name) => {
+    const C = window.Capacitor; if (!C || !A.native()) return null;
+    if (C.Plugins && C.Plugins[name]) return C.Plugins[name];
+    try { return C.registerPlugin ? C.registerPlugin(name) : null; } catch (e) { return null; }
+  };
+  A.nativeSR = () => A.plugin('SpeechRecognition');
+  A.canListen = () => !!(A.SR() || A.nativeSR());
+  A.buzz = (ms) => {
+    if (!A.S.prefs.haptics) return;
+    const H = A.plugin('Haptics');
+    try { if (H) H.vibrate({ duration: ms || 40 }); else if (navigator.vibrate) navigator.vibrate(ms || 40); } catch (e) { /* ignore */ }
+  };
+  /* One utterance → text. Browser recogniser first, then the Android native recogniser. */
+  A.listenOnce = async () => {
+    const SR = A.SR();
+    if (SR) return new Promise((res, rej) => {
+      const r = new SR(); r.lang = A.tag(); r.interimResults = false; r.maxAlternatives = 1; let got = '';
+      r.onresult = (e) => { got = e.results[0][0].transcript; }; r.onerror = (e) => rej(new Error(e.error || 'sr')); r.onend = () => res(got);
+      try { r.start(); } catch (e) { rej(e); }
+    });
+    const N = A.nativeSR(); if (!N) throw new Error(A.t('vc_nosr'));
+    const perm = await N.requestPermissions(); if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') throw new Error(A.t('perm_mic_denied'));
+    const r = await N.start({ language: A.tag(), maxResults: 1, partialResults: false, popup: false });
+    return (r && r.matches && r.matches[0]) || '';
+  };
 
   /* ---------- network gateway: every external call passes here ---------- */
   A.netFetch = async (id, url, init) => {
@@ -110,7 +161,7 @@
     let status = 'ERR';
     try {
       const r = await fetch(url, Object.assign({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }, init || {}));
-      status = r.status; if (!r.ok) throw new Error('HTTP ' + r.status); return r;
+      status = r.type === 'opaque' ? 'sent' : r.status; if (!r.ok && !(init && init.allowOpaque && r.type === 'opaque')) throw new Error('HTTP ' + r.status); return r;
     } finally {
       clearTimeout(to);
       n.log.push({ ts: Date.now(), id, host: new URL(url).host, status }); n.log = n.log.slice(-100); A.save();
@@ -129,12 +180,21 @@
     const j = await r.json();
     return j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
   };
+  A.aiTranscribe = async (blob) => {
+    const p = A.provider('speech'); if (!p) return null; if (!p.consent) throw new Error(A.t('err_consent'));
+    const key = await A.unlock(p); const fd = new FormData();
+    fd.append('file', blob, 'speech.' + (/ogg/.test(blob.type) ? 'ogg' : /mp4|aac/.test(blob.type) ? 'm4a' : 'webm')); fd.append('model', p.model); fd.append('language', A.S.lang);
+    const r = await A.netFetch('ai', p.baseUrl.replace(/\/$/, '') + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd });
+    const j = await r.json(); return j.text || '';
+  };
   A.aiCall = async (role, messages) => { const p = A.provider(role); return p ? A.aiWith(p, messages) : null; };
 
   /* ---------- progress helpers ---------- */
   A.record = (ex, lesson, res, diff) => {
     const e = { ts: Date.now(), ex, skill: D.SKILL_OF[ex], lesson: lesson || null, score: Math.round(BG.clamp(res.score, 0, 100)), diff, mistakes: (res.mistakes || []).map((m) => ({ k: m.k, n: m.n })) };
-    A.S.history.push(e); if (A.S.history.length > 2000) A.S.history.shift(); A.save(); return e;
+    A.S.history.push(e); if (A.S.history.length > 2000) A.S.history.shift();
+    if (lesson) A.S.srs[lesson] = BG.schedule(A.S.srs[lesson], e.score, e.ts);
+    A.save(); A.emit('result', e); return e;
   };
   A.skillScores = (skill) => A.S.history.filter((x) => x.skill === skill).map((x) => x.score);
   A.diffFor = (ex, boost) => BG.clamp(BG.difficulty(A.skillScores(D.SKILL_OF[ex]), A.S.flags) + (boost || 0), 1, 5);
@@ -155,7 +215,9 @@
     const bests = D.LESSONS.filter((l) => l.level === lv - 1).map((l) => A.best(l.id));
     return bests.every((b) => b != null) && BG.mean(bests) >= 60;
   };
+  A.dueLessons = () => { const now = Date.now(); return D.LESSONS.filter((l) => A.unlocked(l.level) && A.S.srs[l.id] && A.S.srs[l.id].due <= now); };
   A.nextLesson = () => {
+    if (A.S.flags.spacedReview) { const due = A.dueLessons().sort((a, b) => A.S.srs[a.id].due - A.S.srs[b.id].due); if (due.length) return due[0]; }
     const todo = D.LESSONS.filter((l) => A.unlocked(l.level)).filter((l) => { const b = A.best(l.id); return b == null || b < 85; });
     if (!todo.length) return null;
     return A.S.flags.spacedReview ? todo.slice().sort((a, b) => A.lastTry(a.id) - A.lastTry(b.id))[0] : todo[0];
@@ -163,9 +225,9 @@
   A.ltitle = (l) => l.t[A.S.lang];
 
   /* ---------- router / shell ---------- */
-  const ALL = ['welcome', 'command', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
-  const MAIN = ['command', 'academy', 'cognitive', 'voice', 'analytics'];
-  const ICON = { welcome: '✦', command: '◈', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
+  const ALL = ['welcome', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
+  const MAIN = ['command', 'chat', 'academy', 'voice', 'analytics'];
+  const ICON = { welcome: '✦', command: '◈', chat: '✉', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
   A.go = (name) => { if (location.hash === '#' + name) A.render(); else location.hash = '#' + name; };
   A.view = (titleKey) => {
     const v = document.getElementById('view'); v.replaceChildren();
@@ -176,9 +238,12 @@
     A.clearTimers(); A.leave.forEach((f) => { try { f(); } catch (e) { /* ignore */ } }); A.leave = []; A.rec(false);
     let name = (location.hash || '#command').slice(1);
     if (!ALL.includes(name)) name = 'command';
-    if (!A.S.onboarded && name !== 'welcome') name = 'welcome';
+    if (A.locked) name = 'lock';
+    else if (!A.S.onboarded && name !== 'welcome') name = 'welcome';
     document.getElementById('drawer').classList.add('hidden');
     document.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === name));
+    document.body.classList.toggle('locked', !!A.locked);
+    A.current = name; A.emit('screen', name);
     try { A.screens[name](); } catch (e) {
       A.S.errors.push({ ts: Date.now(), m: String(e && e.message), s: name }); A.S.errors = A.S.errors.slice(-50); A.save();
       A.view('s_command').append(h('p', { class: 'warn' }, A.t('err_screen')), h('button', { class: 'btn', onclick: () => A.go('command') }, A.t('s_command')));
@@ -202,6 +267,6 @@
     A.buildShell(); window.addEventListener('hashchange', A.render); A.render();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
     if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (location.hash === '#settings') A.render(); };
-    if (A.autoDiscovery) A.autoDiscovery();
+    if (A.autoDiscovery && !A.locked) A.autoDiscovery();
   };
 })();

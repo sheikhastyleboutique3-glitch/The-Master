@@ -9,6 +9,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - name: Checkout
         id: co
@@ -25,30 +27,50 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - name: Version
+        run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Logic tests
         run: node tests/core.test.js
-      - name: Install Capacitor
+      - name: Install Capacitor and plugins
         run: npm install --no-audit --no-fund
+      - name: UI smoke tests (headless)
+        run: npm install --no-save --no-audit --no-fund jsdom@25.0.1 && node tests/smoke.jsdom.js
       - name: Prepare web assets
-        run: node scripts/prepare-www.js
+        run: node scripts/prepare-www.js && bash scripts/vendor-mediapipe.sh
+      - name: Release keystore (optional)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; echo "signed release build"; else echo "no keystore secret: debug build"; fi
       - name: Generate Android project
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           npx cap add android
           python3 scripts/patch-android.py
           npx cap sync android
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk bene-gesserit-v1.0.0-debug.apk
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_FILE:-}" ]; then ./gradlew assembleRelease --no-daemon; else ./gradlew assembleDebug --no-daemon; fi
+      - name: Collect APK
+        run: |
+          if [ -n "${KEYSTORE_FILE:-}" ]; then SRC=android/app/build/outputs/apk/release/app-release.apk; KIND=release; else SRC=android/app/build/outputs/apk/debug/app-debug.apk; KIND=debug; fi
+          OUT="bene-gesserit-v${VERSION_NAME}-${KIND}.apk"; cp "$SRC" "$OUT"; echo "APK=$OUT" >> "$GITHUB_ENV"; echo "KIND=$KIND" >> "$GITHUB_ENV"; ls -la "$OUT"
       - uses: actions/upload-artifact@v4
         with:
           name: bene-gesserit-apk
-          path: bene-gesserit-v1.0.0-debug.apk
+          path: ${{ env.APK }}
       - name: Publish release
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          TAG="v1.0.0"
+          TAG="v${VERSION_NAME}"
           gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" bene-gesserit-v1.0.0-debug.apk --title "BENE GESSERIT $TAG (debug APK)" --notes "Debug-signed APK for sideloading. Enable 'Install unknown apps' for your browser or file manager. Built by CI from commit ${GITHUB_SHA::7}."
+          gh release create "$TAG" "$APK" --latest --title "BENE GESSERIT $TAG (${KIND} APK, build ${VERSION_CODE})" --notes "Android APK for the HONOR 400 and other Android 7+ phones. Build ${VERSION_CODE} from commit ${GITHUB_SHA::7}. ${KIND} signing. Install: download on the phone, allow 'Install unknown apps', open the file."

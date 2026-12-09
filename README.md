@@ -4,7 +4,7 @@
 
 <br/>
 
-![version](https://img.shields.io/badge/version-1.0.0-c9a24b?style=for-the-badge&labelColor=07070a)
+![version](https://img.shields.io/badge/version-1.1.0-c9a24b?style=for-the-badge&labelColor=07070a)
 ![platform](https://img.shields.io/badge/Android-PWA-c9a24b?style=for-the-badge&logo=android&logoColor=c9a24b&labelColor=07070a)
 ![languages](https://img.shields.io/badge/ar%20·%20en%20·%20fr-RTL%20ready-c9a24b?style=for-the-badge&labelColor=07070a)
 ![build](https://img.shields.io/badge/build%20step-none-c9a24b?style=for-the-badge&labelColor=07070a)
@@ -29,6 +29,19 @@ Most "brain training" apps are games with a score. This one is a curriculum with
 ---
 
 ## ✦ Features
+
+### New in 1.1
+
+| | |
+|---|---|
+| ✉ **Conversations & agents** | Chat with the Master and 6 specialist agents, or build your own. Attach files and photos, keep conversation history. Agents can **act in the app** (open screens and lessons, search sources, save goals and notes) using tool calls, the same way Kiro uses tools. |
+| 🎧 **Speaks and listens** | Hands-free voice conversation: it listens, answers aloud in Arabic, English or French, then listens again until you stop. |
+| 👁 **Sees** | With your permission it takes one camera snapshot, measures it on-device (MediaPipe) and, if you connected one, asks your vision model. |
+| 🤖 **Companion robot** | A small animated robot on every screen with 8 expressions (idle, happy, concerned, thinking, speaking, listening, alert, sleeping). It reacts to your results even when hidden, and in the APK sends a daily reminder while the app is closed. |
+| ◉ **Real face & posture analysis** | 478-point face landmarks, iris-based gaze, head pose, blink rate and shoulder tilt with MediaPipe, bundled offline in the APK. |
+| 🔐 **Encrypted vault** | Optional AES-GCM encryption of all training data with a lock screen. |
+| ⇄ **Integrations** | Webhooks to Zapier, Make, n8n, IFTTT, Home Assistant or Google Sheets; Android share-sheet in and out. |
+| 📱 **Native Android** | Native speech recognition, proximity / light / gyroscope / barometer through a custom sensor bridge, haptics, notifications. |
 
 <table>
 <tr>
@@ -80,14 +93,14 @@ Daily and weekly performance, per-skill scores with trends, consistency, milesto
 </tr>
 </table>
 
-### All 15 screens
+### All 16 screens
 
 | | | | |
 |---|---|---|---|
-| ✦ Welcome | ◈ Command Center | ⌬ Academy | ◉ Camera Lab |
-| ♪ Voice Lab | ◎ Observation Lab | ✧ Cognitive | ♞ Strategy |
-| ⌕ Research | ∞ Evolution | ▥ Analytics | ⌁ Device Diagnostics |
-| ⇄ Network & AI | ⛨ Security | ⚙ Settings | |
+| ✦ Welcome | ◈ Command Center | ✉ Conversations | ⌬ Academy |
+| ◉ Camera Lab | ♪ Voice Lab | ◎ Observation Lab | ✧ Cognitive |
+| ♞ Strategy | ⌕ Research | ∞ Evolution | ▥ Analytics |
+| ⌁ Device Diagnostics | ⇄ Network & AI | ⛨ Security | ⚙ Settings |
 
 ---
 
@@ -182,43 +195,52 @@ Proposals can only toggle training-behaviour flags. They cannot touch permission
 
 | Area | Status | Notes |
 |---|---|---|
-| Exercises and scoring | ✅ Working | Formulas shown before and after each run |
-| Voice analysis | ✅ Working | Pace and fillers need browser speech recognition or typed text |
-| Master voice (ar/en/fr) | ✅ Working | Quality depends on installed Android voices |
-| Research with sources | ✅ Working | Results are leads, never verified facts |
+| Exercises, scoring, spaced review | ✅ Working | Formulas shown before and after each run |
+| Voice analysis (YIN pitch, pace, fillers, pauses) | ✅ Working | Transcription: browser, Android native, or your AI speech model |
+| Master voice and live voice conversation | ✅ Working | Quality depends on installed Android voices |
+| Conversations, agents, tool use, attachments | ✅ Working | Full understanding of files and images needs an AI provider you add |
+| Face landmarks, gaze, head pose, posture | ✅ Working | Gaze is approximate (±10–15°); presence measurements only |
+| Native sensors in the APK | ✅ Working | Proximity, light, gyroscope, magnetometer, barometer; foreground only |
+| Companion robot + daily reminder | ✅ Working | Reminder needs the APK; nothing else runs in the background |
+| Encrypted vault | ✅ Working | Lost passphrase = data cannot be recovered |
 | Evolution Engine | ✅ Working | **Changes configuration only. It does not rewrite its own source code** |
-| Camera: steadiness, framing | ✅ Working | Face position needs `FaceDetector` (often disabled in Chrome) |
-| Camera: gaze, landmarks | ⛔ Not implemented | Roadmap #1 |
-| Proximity, ambient light | ⚠️ Browser-limited | Detected and reported honestly; native wrapper unlocks more |
-| Master conversation | ⚠️ Local rules by default | Add an AI provider for full conversation |
-| Encrypted storage | ⚠️ Partial | API keys encrypted. History and memory are not yet |
-| Android package | ⏳ Not prebuilt | Build steps above |
+| Offline language model | ⏳ Planned | The Master is rule-based offline; an AI provider gives full conversation |
+| Signed release APK | ⚙️ Ready | Add the 4 keystore secrets below; otherwise a debug APK is built |
+| On-device verification | ⚠️ Pending | Tested headlessly and in CI, not yet on a physical HONOR 400 |
 
----
+<details>
+<summary><b>Signed release builds (optional)</b></summary>
+
+Debug APKs from different builds have different signatures, so updating may require uninstalling first. Export your data (Settings → Export) before reinstalling, then Import it.
+For updates without reinstalling, add these repository secrets (Settings → Secrets and variables → Actions):
+`ANDROID_KEYSTORE_B64` (base64 of your `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+Create a keystore once with: `keytool -genkeypair -v -keystore release.jks -alias bene -keyalg RSA -keysize 2048 -validity 10000`
+
+</details>
 
 ## ✦ Roadmap
 
 Ranked by `0.35 usefulness + 0.25 feasibility + 0.25 safety + 0.15 performance`. The full table with hardware, APIs, models, cost, privacy impact and test plan is inside the app (Evolution Engine screen).
 
-1. **Native Android wrapper** (Capacitor): APK, sensors, haptics
-2. **Spaced-repetition scheduling** (FSRS)
-3. **Full encrypted vault**
-4. **On-device face landmarks and gaze** (MediaPipe)
-5. **On-device speech recognition** (Whisper / Android recogniser)
-6. **Accessibility, haptic breathing, reduced motion**
-7. **Richer vocal metrics**
-8. **Offline Master** (small on-device language model)
+1. ✅ **Native Android wrapper**: APK, native sensors, haptics, notifications
+2. ✅ **Spaced-repetition scheduling** (SM-2 style intervals)
+3. ✅ **Full encrypted vault**
+4. ✅ **On-device face landmarks, gaze and posture** (MediaPipe)
+5. ◐ **Speech recognition**: Android native + AI provider done; fully offline Whisper planned
+6. ◐ **Accessibility**: haptic breathing, live regions, reduced motion; full TalkBack audit planned
+7. ✅ **Richer vocal metrics** (YIN pitch, range, speaking time)
+8. ⏳ **Offline Master** (small on-device language model)
 
 ---
 
 ## ✦ Quality
 
 ```bash
-node tests/core.test.js                                   # 13 logic and i18n checks
-NODE_PATH=<dir with jsdom> node tests/smoke.jsdom.js      # 41 headless UI checks
+node tests/core.test.js                                   # 20 logic and i18n checks
+npm i --no-save jsdom@25.0.1 && node tests/smoke.jsdom.js # 59 headless UI checks (also run in CI)
 ```
 
-Covers: all screens in three languages, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
+Covers: all 16 screens in three languages, the companion robot, agent tool calls, attachments, webhooks, vault lock/unlock, native-plugin paths, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
 **Not yet covered:** real camera and microphone on the HONOR 400, text-to-speech voice quality, and visual review on device.
 
 ---
@@ -232,7 +254,9 @@ Tokens for Figma (Tokens Studio format) are in [`design/tokens.json`](design/tok
 bene-gesserit/
 ├── index.html · sw.js · manifest.webmanifest
 ├── css/app.css
-├── js/        i18n · core · data · ui · exercises · labs · screens · main
+├── js/        i18n · core · data · ui · exercises · labs · vision · screens · agents · companion · main
+├── native/    Android sensor plugin (Java)
+├── scripts/   build helpers (www, MediaPipe bundling, Android patch)
 ├── design/    tokens.json
 ├── docs/      banner.svg
 ├── icons/
@@ -248,6 +272,8 @@ bene-gesserit/
 - واجهة عربية (من اليمين إلى اليسار) وإنجليزية وفرنسية.
 - أكاديمية من 4 مستويات و16 درسًا، وكل درس يعرض هدفه وتفسيره العلمي ومعادلة تقييمه.
 - مختبر صوت يقيس السرعة والوقفات وكلمات الحشو، ولا يخزّن أي تسجيل.
+- محادثات مع المعلّم و6 وكلاء متخصصين أو وكلاء تنشئهم بنفسك، مع إرفاق الملفات والصور، ومحادثة صوتية دون استخدام اليدين، ورؤية عبر الكاميرا بإذنك.
+- روبوت صغير متحرك في كل الشاشات بتعابير مختلفة، يتفاعل مع نتائجك ويذكّرك يوميًا في تطبيق أندرويد.
 - المعلّم لا يدّعي قراءة الأفكار أو كشف الكذب من الوجه أو الصوت. هو يدرّبك على **الملاحظة ثم السؤال**.
 - لا تغيير على التطبيق دون موافقتك، ويمكنك التراجع عن أي إصدار.
 

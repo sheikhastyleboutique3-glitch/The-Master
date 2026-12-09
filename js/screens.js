@@ -6,6 +6,16 @@
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', { class: 'muted' }, k), h('b', {}, v));
   const back = () => A.go('command');
 
+  /* ---- 0. Vault lock ---- */
+  SC.lock = () => {
+    const box = A.view('s_lock'); const pass = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', dir: 'ltr', 'aria-label': t('vault_pass') }), err = h('p', { class: 'warn' });
+    const go = async () => { err.textContent = t('loading'); try { await A.unlockVault(pass.value); A.audit('vault_unlock'); A.buildShell(); A.setLang(A.S.lang); } catch (e) { err.textContent = t('err_pass'); } };
+    pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    box.append(h('div', { class: 'hero' }, h('div', { class: 'sigil big', 'aria-hidden': 'true' }, '◈'), h('p', {}, t('vault_locked'))), card(null, pass, h('button', { class: 'btn gold wide', onclick: go }, t('net_unlock')), err),
+      card(null, h('p', { class: 'muted small' }, t('vault_forgot')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('wipe_q'))) { localStorage.removeItem('bg.state.v1'); location.hash = '#welcome'; location.reload(); } } }, t('wipe_all'))));
+    setTimeout(() => pass.focus(), 50);
+  };
+
   /* ---- 1. Welcome / onboarding ---- */
   SC.welcome = () => {
     const box = A.view('s_welcome'); const name = h('input', { class: 'inp', value: A.S.name, placeholder: t('name_ph'), maxlength: 40 });
@@ -26,6 +36,8 @@
     if (/evolution|update|improve|تطوير|تحسين|ameliorer/.test(s)) return t('m_evo', A.S.evo.proposals.filter((p) => p.status === 'new' || p.status === 'tested').length);
     return t('m_default');
   }
+  A.localMaster = (q) => localMaster(q);
+  A.masterReply = (q) => masterReply(q);
   async function masterReply(q) {
     const p = A.provider('coaching');
     if (p) {
@@ -47,6 +59,7 @@
       h('div', { class: 'tiles' },
         card(t('mission'), h('p', {}, nl ? A.ltitle(nl) : t('mission_free')), h('button', { class: 'btn gold', onclick: () => { if (nl) A.pendingLesson = nl.id; A.go('academy'); } }, t('begin'))),
         card(t('objectives'), ...obj.map(([k, ok]) => h('div', { class: ok ? 'good' : 'muted' }, (ok ? '✓ ' : '○ ') + k))),
+        card(t('reviews_due'), (() => { const due = A.dueLessons(); return due.length ? h('div', {}, ...due.slice(0, 4).map((l) => h('button', { class: 'btn small block', onclick: () => { A.pendingLesson = l.id; A.go('academy'); } }, A.ltitle(l)))) : h('p', { class: 'muted' }, t('reviews_none')); })()),
         card(t('ai_status'), h('p', {}, aiOn ? t('ai_online') : t('ai_local')), h('p', { class: 'muted small' }, t('ai_status_note'))),
         card(t('s_evolution'), kv(t('version'), A.version()), kv(t('pending'), pend), kv(t('evo_discovery'), A.S.evo.autoDiscovery ? t('on') : t('off'))),
         card(t('research_activity'), h('p', {}, lastR ? lastR.q + ' · ' + A.fmt(lastR.ts) : t('none')), kv(t('reports'), A.S.reports.length)),
@@ -77,7 +90,7 @@
     for (let lv = 1; lv <= 4; lv++) {
       const un = A.unlocked(lv);
       box.append(h('h3', { class: 'lvl' }, t('level', lv) + ' — ' + t('lv_' + lv), un ? '' : ' 🔒'), un ? null : h('p', { class: 'muted small' }, t('lv_locked')),
-        ...D.LESSONS.filter((l) => l.level === lv).map((l) => { const b = A.best(l.id); return h('button', { class: 'lesson', disabled: un ? false : 'disabled', onclick: () => open(l) }, h('span', {}, A.ltitle(l)), h('span', { class: 'muted' }, b == null ? t('not_started') : t('best') + ' ' + b)); }));
+        ...D.LESSONS.filter((l) => l.level === lv).map((l) => { const b = A.best(l.id); return h('button', { class: 'lesson', disabled: un ? false : 'disabled', onclick: () => open(l) }, h('span', {}, A.ltitle(l)), h('span', { class: 'muted' }, b == null ? t('not_started') : t('best') + ' ' + b + (A.S.srs[l.id] ? (A.S.srs[l.id].due <= Date.now() ? ' · ' + t('due_now') : ' · ' + t('due_in', Math.max(1, Math.ceil((A.S.srs[l.id].due - Date.now()) / 864e5)))) : ''))); }));
     }
     box.append(arena);
     if (pend) { const l = D.LESSONS.find((x) => x.id === pend); if (l && A.unlocked(l.level)) open(l); }
@@ -138,10 +151,13 @@
       const ids = Object.keys(chosen).filter((k) => chosen[k]); if (!ids.length) { out.replaceChildren(h('p', { class: 'warn' }, t('rs_none_sel'))); return; }
       const { items, errs } = await A.research(query, ids), yr = new Date().getFullYear();
       out.replaceChildren(card(t('rs_results'), errs.length ? h('p', { class: 'warn small' }, errs.join(' | ')) : null, items.length ? h('ul', { class: 'src' }, items.map((x) => h('li', {}, A.link(x.url, x.title), h('div', { class: 'muted small' }, x.source + ' · ' + t('rel_' + x.cls) + (x.year ? ' · ' + x.year : '') + (x.meta ? ' · ' + x.meta : '')), h('div', { class: 'small' }, h('span', { class: 'bdg partial' }, t('rs_unverified')), x.year && yr - x.year > (x.cls === 'community' ? 3 : 5) ? h('span', { class: 'bdg no' }, t('rs_old')) : null)))) : h('p', { class: 'muted' }, t('rs_empty')), h('p', { class: 'muted small' }, t('rs_status_note')),
-        h('div', { class: 'row wrap' }, h('button', { class: 'btn gold', onclick: () => { A.S.reports.push({ id: Date.now(), ts: Date.now(), q: query, items: items.map((x) => ({ source: x.source, cls: x.cls, title: x.title, url: x.url, year: x.year })), status: 'unverified' }); A.save(); A.toast(t('saved')); drawReports(); } }, t('rs_save')), A.provider('summarization') ? h('button', { class: 'btn', onclick: () => summarize(query, items) }, t('rs_summarize')) : null)));
+        h('div', { class: 'row wrap' }, h('button', { class: 'btn gold', onclick: () => { const rep = { id: Date.now(), ts: Date.now(), q: query, items: items.map((x) => ({ source: x.source, cls: x.cls, title: x.title, url: x.url, year: x.year })), status: 'unverified' }; A.S.reports.push(rep); A.save(); if (A.sendHooks) A.sendHooks('report', rep); A.toast(t('saved')); drawReports(); } }, t('rs_save')), A.provider('summarization') ? h('button', { class: 'btn', onclick: () => summarize(query, items) }, t('rs_summarize')) : null, A.provider('research') ? h('button', { class: 'btn', onclick: () => evaluate(query, items) }, t('rs_evaluate')) : null)));
     }
     async function summarize(query, items) {
       try { const r = await A.aiCall('summarization', [{ role: 'system', content: 'Summarize the following search results in ' + { ar: 'Arabic', en: 'English', fr: 'French' }[A.S.lang] + '. Distinguish facts from hypotheses. Do not invent sources.' }, { role: 'user', content: query + '\n' + items.map((x) => '- ' + x.title + ' (' + x.source + ', ' + (x.year || '?') + ')').join('\n') }]); out.append(card(t('rs_ai_summary'), h('p', {}, r), h('p', { class: 'muted small' }, t('rs_ai_note')))); } catch (e) { A.toast(e.message); }
+    }
+    async function evaluate(query, items) {
+      try { const r = await A.aiCall('research', [{ role: 'system', content: 'You evaluate evidence quality. For each listed item give: source type, likely reliability (high/medium/low) with one-line reason, and whether it is likely outdated. Then state which claims would still need verification in the primary source. Reply in ' + { ar: 'Arabic', en: 'English', fr: 'French' }[A.S.lang] + '. Do not invent sources or results.' }, { role: 'user', content: query + '\n' + items.map((x, i) => (i + 1) + '. ' + x.title + ' | ' + x.source + ' (' + x.cls + ') | ' + (x.year || '?') + ' | ' + (x.meta || '')).join('\n') }]); out.append(card(t('rs_evaluate'), h('p', { dir: 'auto', style: 'white-space:pre-wrap' }, r), h('p', { class: 'muted small' }, t('rs_ai_note')))); } catch (e) { A.toast(e.message); }
     }
     function drawReports() {
       reports.replaceChildren(...(A.S.reports.length ? A.S.reports.slice().reverse().map((r) => h('details', {}, h('summary', {}, r.q + ' · ' + A.fmt(r.ts)), h('ul', { class: 'src' }, r.items.map((x) => h('li', {}, A.link(x.url, x.title), h('span', { class: 'muted small' }, ' ' + x.source + (x.year ? ' · ' + x.year : ''))))), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => A.download('report-' + r.id + '.json', r) }, t('export')), h('button', { class: 'btn small danger', onclick: () => { A.S.reports = A.S.reports.filter((y) => y.id !== r.id); A.save(); drawReports(); } }, t('delete'))))) : [h('p', { class: 'muted' }, t('none'))]));
@@ -194,15 +210,20 @@
     const box = A.view('s_evolution'), E = A.S.evo;
     const tog = (key, label) => h('label', { class: 'chk' }, h('input', Object.assign({ type: 'checkbox', onchange: (e) => { E[key] = e.target.checked; A.audit('evo_mode', key + '=' + e.target.checked); A.save(); } }, E[key] ? { checked: 'checked' } : {})), h('span', {}, label));
     box.append(card(t('evo_modes'), tog('autoDiscovery', t('mode_discovery')), tog('autoExperiment', t('mode_experiment')), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: 'checked', disabled: 'disabled' }), h('span', {}, t('mode_approval'))), h('p', { class: 'muted small' }, t('evo_policy'))));
-    const list = h('div'); const actions = h('div', { class: 'row wrap' }, h('button', { class: 'btn gold', onclick: () => { const m = A.selfAudit(); if (E.autoExperiment) runAllTests(); A.toast(t('evo_audit_done', m.length)); A.render(); } }, t('evo_audit')), h('button', { class: 'btn', onclick: async (e) => { e.target.disabled = true; const f = await A.discover(); A.selfAudit(); if (E.autoExperiment) runAllTests(); A.toast(t('evo_disc_done', f.length)); A.render(); } }, t('evo_discover')), h('button', { class: 'btn', onclick: () => { runAllTests(); A.render(); } }, t('evo_test_all')));
+    const list = h('div'); const actions = h('div', { class: 'row wrap' }, h('button', { class: 'btn gold', onclick: () => { const m = A.selfAudit(); if (E.autoExperiment) runAllTests(); A.toast(t('evo_audit_done', m.length)); A.render(); } }, t('evo_audit')), h('button', { class: 'btn', onclick: async (e) => { e.target.disabled = true; const f = await A.discover(); A.selfAudit(); if (E.autoExperiment) runAllTests(); A.toast(t('evo_disc_done', f.length)); A.render(); } }, t('evo_discover')), h('button', { class: 'btn', onclick: () => { runAllTests(); A.render(); } }, t('evo_test_all')), A.provider('code') && A.S.errors.length ? h('button', { class: 'btn', onclick: async (e) => {
+      e.target.disabled = true;
+      try { const r = await A.aiCall('code', [{ role: 'system', content: 'You review runtime errors from a static vanilla-JS PWA (files: ui.js, screens.js, labs.js, exercises.js, vision.js, companion.js, core.js). Suggest likely causes and fixes as a short list. Do not output secrets. Reply in ' + { ar: 'Arabic', en: 'English', fr: 'French' }[A.S.lang] + '.' }, { role: 'user', content: JSON.stringify(A.S.errors.slice(-15)) }]);
+        const pid = 'ai_' + Date.now().toString(36); E.proposals.push({ id: pid, kind: 'manual', title: t('evo_ai_title'), why: String(r || '').slice(0, 1500), status: 'new', ts: Date.now(), test: null }); A.save(); A.render(); }
+      catch (x) { A.toast(x.message); e.target.disabled = false; }
+    } }, t('evo_ai_errors')) : null);
     box.append(card(t('evo_proposals'), actions, list));
-    const ps = E.proposals.slice().reverse(); list.append(...(ps.length ? ps.map((p) => h('div', { class: 'prop' }, h('b', {}, pTitle(p)), h('div', { class: 'muted small' }, p.why || t('propd_' + p.id)), h('div', {}, h('span', { class: 'bdg ' + (p.status === 'applied' ? 'ok' : p.status === 'failed' || p.status === 'rejected' ? 'no' : 'partial') }, t('ps_' + p.status)), ' ', h('span', { class: 'bdg' }, t('pk_' + p.kind))),
+    const ps = E.proposals.slice().reverse(); list.append(...(ps.length ? ps.map((p) => h('div', { class: 'prop' }, h('b', {}, pTitle(p)), h('div', { class: 'muted small', dir: 'auto', style: 'white-space:pre-wrap' }, p.why || t('propd_' + p.id)), h('div', {}, h('span', { class: 'bdg ' + (p.status === 'applied' ? 'ok' : p.status === 'failed' || p.status === 'rejected' ? 'no' : 'partial') }, t('ps_' + p.status)), ' ', h('span', { class: 'bdg' }, t('pk_' + p.kind))),
       p.test ? h('div', { class: 'small' }, p.test.checks.map((c) => h('div', { class: c.ok ? 'good' : 'warn' }, (c.ok ? '✓ ' : '✗ ') + t('chk_' + c.k) + (c.note ? ' (' + c.note + ')' : ''))), h('div', { class: 'muted' }, t('evo_compare', p.test.baseline.meanDifficulty == null ? '–' : p.test.baseline.meanDifficulty.toFixed(2), p.test.candidate.meanDifficulty == null ? '–' : p.test.candidate.meanDifficulty.toFixed(2), p.test.samples))) : null,
       p.url ? h('div', { class: 'small' }, A.link(p.url, t('rs_open'))) : null,
       h('div', { class: 'row wrap' }, p.kind === 'flag' && (p.status === 'new' || p.status === 'tested') ? h('button', { class: 'btn small', onclick: () => { p.test = BG.sandbox(A.S, p); p.status = 'tested'; A.save(); A.render(); } }, t('evo_test')) : null, p.kind === 'flag' && p.status === 'tested' && p.test.pass ? h('button', { class: 'btn small gold', onclick: () => applyProposal(p) }, t('evo_approve')) : null, p.status === 'new' || p.status === 'tested' ? h('button', { class: 'btn small', onclick: () => { p.status = p.kind === 'flag' ? 'rejected' : 'noted'; A.audit('evo_' + p.status, p.id); A.save(); A.render(); } }, t(p.kind === 'flag' ? 'evo_reject' : 'evo_note')) : null))) : [h('p', { class: 'muted' }, t('none'))]));
     box.append(card(t('evo_versions'), h('ul', {}, E.versions.slice().reverse().map((v, i) => h('li', {}, 'v' + v.ver + ' · ' + A.fmt(v.ts) + ' · ' + v.note + ' · ' + Object.entries(v.config.flags).filter(([, x]) => x).map(([k]) => k).join(',') + ' ', i > 0 ? h('button', { class: 'btn small', onclick: () => rollback(v) }, t('evo_rollback')) : h('span', { class: 'bdg ok' }, t('current'))))), h('p', { class: 'muted small' }, t('evo_scope'))));
     const rank = (r) => r.sc.use * 0.35 + r.sc.feas * 0.25 + r.sc.safe * 0.25 + r.sc.perf * 0.15;
-    box.append(card(t('roadmap'), h('p', { class: 'muted small' }, t('rm_note')), ...D.ROADMAP.slice().sort((a, b) => rank(b) - rank(a)).map((r, i) => h('details', {}, h('summary', {}, '#' + (i + 1) + ' ' + r.n[A.S.lang] + ' · ' + rank(r).toFixed(2)),
+    box.append(card(t('roadmap'), h('p', { class: 'muted small' }, t('rm_note')), ...D.ROADMAP.slice().sort((a, b) => rank(b) - rank(a)).map((r, i) => h('details', {}, h('summary', {}, '#' + (i + 1) + ' ' + r.n[A.S.lang] + ' · ' + rank(r).toFixed(2) + ' ', h('span', { class: 'bdg ' + (r.status === 'done' ? 'ok' : r.status === 'partial' ? 'partial' : 'no') }, t('rm_' + (r.status || 'todo')))),
       h('div', { class: 'small', dir: 'ltr' }, kv('Hardware', r.hw), kv('APIs', r.api), kv('Models', r.models), kv('Complexity', r.cx), kv('Cost', r.cost), kv('Privacy', r.priv), kv('Benefit', r.benefit), kv('Test plan', r.test), kv('Scores (use/feas/safe/perf)', [r.sc.use, r.sc.feas, r.sc.safe, r.sc.perf].join(' / ')))))));
   };
 
@@ -240,7 +261,7 @@
   SC.network = () => {
     const box = A.view('s_network'), N = A.S.net; const online = h('b', { class: navigator.onLine ? 'good' : 'warn' }, navigator.onLine ? t('online') : t('offline'));
     box.append(card(t('net_status'), h('p', {}, online), h('p', { class: 'muted small' }, t('net_policy')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('net_disc_all_q'))) { Object.keys(N.enabled).forEach((k) => (N.enabled[k] = false)); A.keys = {}; A.audit('net_disconnect_all'); A.save(); A.render(); } } }, t('net_disc_all'))));
-    box.append(card(t('connectors'), h('table', { class: 'tbl' }, h('tbody', {}, Object.keys(N.enabled).map((id) => { const u = N.usage[id] && N.usage[id].day === A.fmtDay(Date.now()) ? N.usage[id].n : 0; return h('tr', {}, h('td', {}, id === 'ai' ? t('net_ai') : CONN[id].name), h('td', {}, u + ' / ', h('input', { class: 'inp tiny', type: 'number', min: 0, max: 1000, value: N.limits[id], dir: 'ltr', 'aria-label': t('net_limit'), onchange: (e) => { N.limits[id] = Math.max(0, +e.target.value | 0); A.save(); } })), h('td', {}, h('button', { class: 'btn small' + (N.enabled[id] ? ' gold' : ''), onclick: () => { N.enabled[id] = !N.enabled[id]; A.audit('net_toggle', id + '=' + N.enabled[id]); A.save(); A.render(); } }, N.enabled[id] ? t('connected') : t('disconnected')))); }))), h('p', { class: 'muted small' }, t('net_perm'))));
+    box.append(card(t('connectors'), h('table', { class: 'tbl' }, h('tbody', {}, Object.keys(N.enabled).map((id) => { const u = N.usage[id] && N.usage[id].day === A.fmtDay(Date.now()) ? N.usage[id].n : 0; return h('tr', {}, h('td', {}, id === 'ai' ? t('net_ai') : id === 'models' ? t('net_models_conn') : id === 'webhooks' ? t('hk_title') : CONN[id].name), h('td', {}, u + ' / ', h('input', { class: 'inp tiny', type: 'number', min: 0, max: 1000, value: N.limits[id], dir: 'ltr', 'aria-label': t('net_limit'), onchange: (e) => { N.limits[id] = Math.max(0, +e.target.value | 0); A.save(); } })), h('td', {}, h('button', { class: 'btn small' + (N.enabled[id] ? ' gold' : ''), onclick: () => { N.enabled[id] = !N.enabled[id]; A.audit('net_toggle', id + '=' + N.enabled[id]); A.save(); A.render(); } }, N.enabled[id] ? t('connected') : t('disconnected')))); }))), h('p', { class: 'muted small' }, t('net_perm'))));
     // providers
     const f = { name: h('input', { class: 'inp', placeholder: t('net_name') }), url: h('input', { class: 'inp', placeholder: 'https://api.example.com/v1', dir: 'ltr' }), model: h('input', { class: 'inp', placeholder: t('net_model'), dir: 'ltr' }), key: h('input', { class: 'inp', type: 'password', placeholder: t('net_key'), autocomplete: 'off', dir: 'ltr' }), pass: h('input', { class: 'inp', type: 'password', placeholder: t('net_pass_new'), autocomplete: 'new-password', dir: 'ltr' }), consent: h('input', { type: 'checkbox' }) };
     const plist = h('div'); const drawP = () => plist.replaceChildren(...(A.S.providers.length ? A.S.providers.map((p) => h('div', { class: 'prop' }, h('b', {}, p.name), h('div', { class: 'muted small', dir: 'ltr' }, p.baseUrl + ' · ' + p.model), h('div', { class: 'small' }, A.keys[p.id] ? t('net_unlocked') : t('net_locked')), h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: async () => { try { await A.unlock(p); drawP(); } catch (e) { A.toast(e.message); } } }, t('net_unlock')), h('button', { class: 'btn small', onclick: () => discover(p) }, t('net_discover')), h('button', { class: 'btn small danger', onclick: async () => { if (await A.confirm(t('delete') + '?')) { A.S.providers = A.S.providers.filter((x) => x.id !== p.id); Object.keys(A.S.roles).forEach((r) => { if (A.S.roles[r] === p.id) delete A.S.roles[r]; }); delete A.keys[p.id]; A.audit('provider_delete', p.name); A.save(); A.render(); } } }, t('delete'))))) : [h('p', { class: 'muted' }, t('none'))]));
@@ -261,6 +282,7 @@
       const rows = []; for (const p of A.S.providers.filter((x) => x.consent)) { const t0 = performance.now(); try { const r = await A.aiWith(p, [{ role: 'user', content: q }]); rows.push(h('div', { class: 'prop' }, h('b', {}, p.name + ' · ' + p.model), h('div', { class: 'muted small' }, Math.round(performance.now() - t0) + ' ms'), h('p', {}, r))); } catch (e) { rows.push(h('div', { class: 'prop warn' }, p.name + ': ' + e.message)); } }
       cmpOut.replaceChildren(...(rows.length ? rows : [h('p', { class: 'muted' }, t('none'))]));
     } }, t('net_compare_run')), cmpOut));
+    if (A.integrationsCard) box.append(A.integrationsCard(card));
     box.append(card(t('net_history'), N.searches.length ? h('ul', { class: 'small' }, N.searches.slice(-10).reverse().map((s) => h('li', {}, A.fmt(s.ts) + ' · ' + s.q + ' (' + s.n + ')'))) : h('p', { class: 'muted' }, t('none'))), card(t('net_log'), N.log.length ? h('ul', { class: 'small', dir: 'ltr' }, N.log.slice(-15).reverse().map((l) => h('li', {}, new Date(l.ts).toISOString().slice(11, 19) + ' ' + l.id + ' ' + l.host + ' → ' + l.status))) : h('p', { class: 'muted' }, t('none'))));
   };
 
@@ -289,7 +311,29 @@
     drawM(); const note = h('input', { class: 'inp', placeholder: t('mem_add_ph'), dir: 'auto', maxlength: 500 });
     box.append(card(t('memory'), mem, note, h('button', { class: 'btn', onclick: () => { if (!note.value.trim()) return; A.S.memory.push({ id: Date.now(), kind: 'note', text: note.value.trim(), ts: Date.now() }); note.value = ''; A.save(); drawM(); } }, t('add'))));
     box.append(card(t('goals'), A.S.goals.length ? h('ul', {}, A.S.goals.map((g) => h('li', {}, t('sk_' + g.skill) + ' ≥ ' + g.target + ' — ' + g.text + ' ', h('button', { class: 'btn small danger', onclick: () => { A.S.goals = A.S.goals.filter((x) => x !== g); A.save(); A.render(); } }, t('delete'))))) : h('p', { class: 'muted' }, t('none'))));
-    box.append(card(t('data'), h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => { const x = BG.clone(A.S); x.providers = x.providers.map((p) => Object.assign({}, p, { enc: null })); A.download('bene-gesserit-export.json', x); A.audit('export'); } }, t('export')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('reset_q'))) { A.S.history = []; A.S.memory = []; A.S.goals = []; A.S.reports = []; A.audit('profile_reset'); A.save(); A.render(); } } }, t('reset_profile')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('wipe_q'))) { localStorage.removeItem('bg.state.v1'); location.hash = '#welcome'; location.reload(); } } }, t('wipe_all'))), h('p', { class: 'muted small' }, t('export_note')), h('p', { class: 'muted small' }, t('design_note')), h('p', { class: 'small' }, h('a', { href: 'design/tokens.json', target: '_blank' }, 'design/tokens.json'))));
+    const tg = (key, label, fn) => h('label', { class: 'chk' }, h('input', Object.assign({ type: 'checkbox', onchange: (e) => { P[key] = e.target.checked; A.save(); if (fn) fn(e.target.checked); } }, P[key] ? { checked: 'checked' } : {})), h('span', {}, label));
+    box.append(card(t('feel'), tg('haptics', t('haptics_on'), (v) => { if (v) A.buzz(60); })));
+    if (A.companionSettings) box.append(A.companionSettings(card));
+    box.append(card(t('vault'), h('p', { class: 'muted small' }, t('vault_note')), P.vault ? h('div', { class: 'row wrap' }, h('span', { class: 'bdg ok' }, t('vault_on')), h('button', { class: 'btn small', onclick: () => { A.flush().then(() => location.reload()); } }, t('vault_lock_now')), h('button', { class: 'btn small danger', onclick: async () => { if (await A.confirm(t('vault_off_q'))) { await A.disableVault(); A.render(); } } }, t('vault_disable')))
+      : h('button', { class: 'btn gold', onclick: async () => {
+        if (!(window.crypto && crypto.subtle)) return A.toast(t('err_crypto'));
+        const a = await A.ask(t('vault_new'), 'password'); if (!a) return; if (a.length < 8) return A.toast(t('net_fill'));
+        const b = await A.ask(t('vault_repeat'), 'password'); if (a !== b) return A.toast(t('vault_mismatch'));
+        await A.enableVault(a); A.toast(t('vault_on')); A.render();
+      } }, t('vault_enable'))));
+    const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden', onchange: async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 5e6) return A.toast(t('import_bad'));
+      try {
+        const data = JSON.parse(await f.text()); if (!data || typeof data !== 'object' || !Array.isArray(data.history)) throw new Error('shape');
+        if (!(await A.confirm(t('import_q', data.history.length)))) return;
+        const keep = { providers: A.S.providers, roles: A.S.roles, prefs: { vault: A.S.prefs.vault } };
+        delete data.providers; delete data.roles; if (data.prefs) delete data.prefs.vault;
+        const fresh = JSON.parse(JSON.stringify(A.S)); fresh.history = []; fresh.memory = []; fresh.goals = []; fresh.reports = []; fresh.srs = {};
+        BG.deepMerge(fresh, data); BG.deepMerge(fresh, keep); const hc = BG.healthCheck(fresh); if (!hc.ok) throw new Error(hc.problems.join(','));
+        A.S = fresh; A.audit('import', String(data.history.length)); A.save(); A.toast(t('saved')); A.setLang(A.S.lang);
+      } catch (x) { A.toast(t('import_bad')); }
+    } });
+    box.append(card(t('data'), h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => file.click() }, t('import')), file, h('button', { class: 'btn', onclick: () => { const x = BG.clone(A.S); x.providers = x.providers.map((p) => Object.assign({}, p, { enc: null })); A.download('bene-gesserit-export.json', x); A.audit('export'); } }, t('export')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('reset_q'))) { A.S.history = []; A.S.memory = []; A.S.goals = []; A.S.reports = []; A.audit('profile_reset'); A.save(); A.render(); } } }, t('reset_profile')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('wipe_q'))) { localStorage.removeItem('bg.state.v1'); location.hash = '#welcome'; location.reload(); } } }, t('wipe_all'))), h('p', { class: 'muted small' }, t('export_note')), h('p', { class: 'muted small' }, t('design_note')), h('p', { class: 'small' }, h('a', { href: 'design/tokens.json', target: '_blank' }, 'design/tokens.json'))));
     box.append(card(t('about'), kv(t('system_version'), 'v' + A.version()), h('p', { class: 'warn small' }, t('not_diagnosis'))));
   };
 })();

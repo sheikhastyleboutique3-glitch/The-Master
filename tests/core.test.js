@@ -45,6 +45,45 @@ const I = win.I18N, D = win.BGDATA;
     const ok = BG.sandbox(S, { patch: { flags: { adaptive2: true } } }); assert.equal(JSON.stringify(S), before); assert.ok(ok.pass, JSON.stringify(ok.checks));
     const bad = BG.sandbox(S, { patch: { net: { enabled: { ai: true } } } }); assert.equal(bad.pass, false); assert.equal(JSON.stringify(S), before);
   });
+  await T('YIN pitch recovers 110/220/300 Hz with harmonics', () => {
+    for (const f of [110, 220, 300]) { const sr = 44100, b = new Float32Array(2048); for (let i = 0; i < b.length; i++) b[i] = 0.3 * Math.sin(2 * Math.PI * f * i / sr) + 0.1 * Math.sin(4 * Math.PI * f * i / sr); assert.ok(Math.abs(BG.pitch(b, sr) - f) < 2, f + ' → ' + BG.pitch(b, sr)); }
+  });
+  await T('speech report adds descriptive pitch range and speaking time', () => {
+    const r = BG.speechReport({ transcript: 'one two three four five six seven eight nine ten', durSec: 10, longPauses: 0, volumes: Array(20).fill(0.1), pitches: Array(40).fill(0).map((_, i) => 100 * Math.pow(2, (i % 13) / 12)), voicedFrames: 60, totalFrames: 100, lang: 'en' });
+    assert.equal(r.talk, 60); assert.ok(r.range > 9 && r.range <= 12, 'range ' + r.range); assert.ok(r.medianHz > 100);
+  });
+  await T('head pose: identity is 0°, 30° yaw rotation is recovered', () => {
+    assert.deepEqual(BG.headPose([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), { yaw: 0, pitch: 0, roll: 0 });
+    const a = Math.PI / 6, m = [Math.cos(a), 0, -Math.sin(a), 0, 0, 1, 0, 0, Math.sin(a), 0, Math.cos(a), 0, 0, 0, 0, 1];
+    assert.equal(Math.abs(BG.headPose(m).yaw), 30); assert.equal(BG.headPose(null), null);
+  });
+  await T('gaze: centred iris ≈ 0, shifted iris moves h', () => {
+    const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
+    const set = (i, x, y) => (lm[i] = { x, y });
+    set(33, 0.30, 0.5); set(133, 0.40, 0.5); set(159, 0.35, 0.47); set(145, 0.35, 0.53); set(263, 0.70, 0.5); set(362, 0.60, 0.5); set(386, 0.65, 0.47); set(374, 0.65, 0.53);
+    for (let i = 468; i < 473; i++) set(i, 0.35, 0.5); for (let i = 473; i < 478; i++) set(i, 0.65, 0.5);
+    const g = BG.gaze(lm); assert.ok(Math.abs(g.h) < 0.01 && Math.abs(g.v) < 0.01 && g.open > 0.5);
+    for (let i = 468; i < 473; i++) set(i, 0.38, 0.5); for (let i = 473; i < 478; i++) set(i, 0.68, 0.5); // both irises shift the same way
+    assert.ok(Math.abs(BG.gaze(lm).h - 0.6) < 0.01, 'h ' + BG.gaze(lm).h);
+    for (let i = 468; i < 473; i++) set(i, 0.38, 0.5); for (let i = 473; i < 478; i++) set(i, 0.62, 0.5); // convergence cancels
+    assert.ok(Math.abs(BG.gaze(lm).h) < 0.01); assert.equal(BG.gaze([]), null);
+  });
+  await T('posture and blink counter', () => {
+    const pl = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 })); pl[11] = { x: 0.4, y: 0.6, visibility: 1 }; pl[12] = { x: 0.6, y: 0.6, visibility: 1 }; pl[7] = { x: 0.45, y: 0.4 }; pl[8] = { x: 0.55, y: 0.4 };
+    const p = BG.posture(pl); assert.equal(p.shoulderTilt, 0); assert.ok(p.headHeight > 0.9);
+    pl[12] = { x: 0.6, y: 0.65, visibility: 1 }; assert.ok(BG.posture(pl).shoulderTilt >= 13);
+    const b = BG.blinkCounter(0.12); [0.3, 0.05, 0.3, 0.3, 0.04, 0.06, 0.3].forEach((v) => b.push(v)); assert.equal(b.count, 2);
+  });
+  await T('spaced review intervals grow on success and reset on failure', () => {
+    let c; const iv = []; for (const s of [95, 95, 95]) { c = BG.schedule(c, s, 0); iv.push(c.interval); } assert.deepEqual(iv, [1, 3, 8]);
+    c = BG.schedule(c, 20, 0); assert.equal(c.interval, 1); assert.equal(c.reps, 0); assert.ok(c.ease >= 1.3 && c.ease <= 2.8); assert.equal(c.due, 864e5);
+  });
+  await T('vault seal/open round-trips; wrong key fails', async () => {
+    const k = await BG.vaultKey('passphrase-1'), obj = { history: [{ score: 77 }], memory: ['secret note'] };
+    const box = await BG.seal(k.key, obj); assert.ok(!JSON.stringify(box).includes('secret'));
+    const k2 = await BG.vaultKey('passphrase-1', k.salt); assert.deepEqual(await BG.open(k2.key, box), obj);
+    const bad = await BG.vaultKey('wrong', k.salt); await assert.rejects(() => BG.open(bad.key, box));
+  });
   await T('versioning', () => { assert.equal(BG.nextVersion('1.0.0'), '1.0.1'); assert.equal(BG.nextVersion('1.2.9'), '1.2.10'); });
   await T('vault encrypts and decrypts; wrong passphrase fails', async () => {
     const box = await BG.encryptString('sk-secret-123', 'correct horse'); assert.ok(!JSON.stringify(box).includes('secret'));
@@ -56,19 +95,21 @@ const I = win.I18N, D = win.BGDATA;
     for (const key of ke) { const ph = (s) => (s.match(/\{\d\}/g) || []).sort().join(); assert.equal(ph(I.ar[key]), ph(I.en[key]), key + ' ar'); assert.equal(ph(I.fr[key]), ph(I.en[key]), key + ' fr'); assert.ok(I.en[key].length && I.ar[key].length && I.fr[key].length, key); }
   });
   await T('i18n: every key referenced in code exists', () => {
-    const src = ['ui', 'exercises', 'labs', 'screens'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
+    const src = ['ui', 'exercises', 'labs', 'screens', 'vision', 'agents', 'companion'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
     const keys = new Set([...src.matchAll(/\bt\('([a-zA-Z0-9_]+)'(?!\s*\+)/g)].map((m) => m[1]));
     for (const m of src.matchAll(/'((?:pp|hwl)_\d)'/g)) keys.add(m[1]);
     const dyn = {
-      s_: ['welcome', 'command', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      s_: ['welcome', 'command', 'chat', 'lock', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
       ex_: Object.keys(D.SKILL_OF).concat(['balance']), sk_: D.SKILLS, lv_: [1, 2, 3, 4], col_: D.COLORS.map((c) => c.id), cls_: ['obs', 'int'], risk_: ['high', 'med', 'low'],
-      vs_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], vp_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], shadow_: [1, 2, 3],
-      mk_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'reco', 'note'],
-      rec_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'band_low', 'band_mid', 'band_high'],
+      vs_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], vp_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], shadow_: [1, 2, 3, 4, 5, 6], vc_mode_: ['web', 'native', 'ai', 'manual'],
+      ag_: ['master', 'neuro', 'observer', 'voice', 'strategist', 'researcher', 'evolution'], tool_: ['actions', 'research', 'progress', 'system'], hk_ev_: ['result', 'report'], rm_: ['done', 'partial', 'todo'],
+      tip_: ['generic', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      mk_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'reco', 'note'],
+      rec_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'band_low', 'band_mid', 'band_high'],
       vcrit_: ['pace', 'fillers', 'pauses', 'volume', 'pitchvar'], chk_: ['patch', 'health', 'monotone', 'deterministic', 'speed', 'isolation'], pk_: ['flag', 'manual', 'research'], ps_: ['new', 'tested', 'applied', 'rejected', 'failed', 'noted'],
       prop_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], propd_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], rel_: ['scholarly', 'encyclopedic', 'community'],
       role_: ['reasoning', 'coaching', 'vision', 'speech', 'research', 'summarization', 'code'], st_: ['ok', 'no', 'denied', 'ask', 'partial'],
-      hw_: ['secure', 'cam_front', 'cam_rear', 'mic', 'acc', 'gyro', 'mag', 'light', 'motion', 'orient', 'prox', 'gps', 'face', 'sr', 'tts', 'vib', 'gl'], f_: ['cam', 'face', 'gaze', 'voice', 'transcribe', 'speak', 'balance', 'env'],
+      hw_: ['pressure', 'secure', 'cam_front', 'cam_rear', 'mic', 'acc', 'gyro', 'mag', 'light', 'motion', 'orient', 'prox', 'gps', 'face', 'sr', 'tts', 'vib', 'gl'], f_: ['cam', 'face', 'gaze', 'voice', 'transcribe', 'speak', 'balance', 'env', 'prox'],
     };
     for (const [p, ids] of Object.entries(dyn)) for (const id of ids) keys.add(p + id);
     keys.add('obs_is_obs'); keys.add('obs_is_int');

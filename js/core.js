@@ -1,12 +1,13 @@
 /* BENE GESSERIT core: pure logic (no DOM). Works in browser (window.BG) and Node (module.exports). */
 (function (root) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
   const std = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(mean(a.map((v) => (v - m) * (v - m)))); };
   const BAD = ['__proto__', 'constructor', 'prototype'];
+  const pctl = (a, q) => { const x = a.slice().sort((p, r) => p - r); return x[Math.min(x.length - 1, Math.max(0, Math.round(q * (x.length - 1))))]; };
 
   function deepMerge(t, s) {
     if (!s || typeof s !== 'object') return t;
@@ -61,17 +62,19 @@
 
   /* ---------- audio ---------- */
   function rms(buf) { let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
+  /* YIN pitch estimator (de Cheveigné & Kawahara, 2002). Returns Hz or null when unvoiced. */
   function pitch(buf, sr) {
     const n = buf.length; if (rms(buf) < 0.01) return null;
-    const minLag = Math.floor(sr / 400), maxLag = Math.min(Math.floor(sr / 70), n - 2);
-    let c0 = 0; for (let i = 0; i < n; i++) c0 += buf[i] * buf[i];
-    let best = -1, bl = 0;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let s = 0; for (let i = 0; i < n - lag; i++) s += buf[i] * buf[i + lag];
-      if (s > best) { best = s; bl = lag; }
-    }
-    if (!bl || best / c0 < 0.3) return null;
-    return sr / bl;
+    const minLag = Math.floor(sr / 400), maxLag = Math.min(Math.floor(sr / 70), Math.floor(n / 2));
+    const d = new Float32Array(maxLag + 1);
+    for (let tau = 1; tau <= maxLag; tau++) { let s = 0; for (let i = 0; i < n - maxLag; i++) { const x = buf[i] - buf[i + tau]; s += x * x; } d[tau] = s; }
+    let run = 0, tau = -1; const cm = new Float32Array(maxLag + 1); cm[0] = 1;
+    for (let t = 1; t <= maxLag; t++) { run += d[t]; cm[t] = run ? d[t] * t / run : 1; }
+    for (let t = minLag; t <= maxLag; t++) if (cm[t] < 0.15) { while (t + 1 <= maxLag && cm[t + 1] < cm[t]) t++; tau = t; break; }
+    if (tau < 0) return null;
+    const x0 = tau > 1 ? cm[tau - 1] : cm[tau], x2 = tau < maxLag ? cm[tau + 1] : cm[tau], den = 2 * (2 * cm[tau] - x2 - x0);
+    const better = den ? tau + (x2 - x0) / den : tau;
+    return sr / better;
   }
 
   /* Transparent speech scoring. See EXINFO.voicelab.crit */
@@ -102,7 +105,9 @@
       const n = p.k === 'pace' ? wpm : p.k === 'fillers' ? fillers : p.k === 'pauses' ? (o.longPauses || 0) : 1;
       mistakes.push({ k: p.k, n });
     }
-    return { score, wpm, words, fillers, longPauses: o.longPauses || 0, volCV, semis, parts, mistakes };
+    const range = pit.length > 5 ? Math.round(12 * Math.log2(pctl(pit, 0.9) / pctl(pit, 0.1)) * 10) / 10 : null;
+    const talk = o.voicedFrames != null && o.totalFrames ? Math.round(o.voicedFrames / o.totalFrames * 100) : null;
+    return { score, wpm, words, fillers, longPauses: o.longPauses || 0, volCV, semis, range, talk, medianHz: pit.length ? Math.round(pctl(pit, 0.5)) : null, parts, mistakes };
   }
 
   /* ---------- adaptation ---------- */
@@ -185,6 +190,62 @@
     return new TextDecoder().decode(pt);
   }
 
-  const BG = { VERSION, clamp, clone, mean, std, deepMerge, normalize, levenshtein, similarity, countFillers, wordCount, rms, pitch, speechReport, difficulty, applyPatch, healthCheck, nextVersion, sandbox, encryptString, decryptString, PATCHABLE };
+  /* ---------- vision math (MediaPipe landmarks) ---------- */
+  /* Head pose in degrees from a 4x4 column-major facial transformation matrix. */
+  function headPose(m) {
+    if (!m || m.length < 16) return null;
+    const r00 = m[0], r10 = m[1], r20 = m[2], r21 = m[6], r22 = m[10];
+    const deg = 180 / Math.PI;
+    const r = (x) => Math.round(x * deg) || 0;
+    return { yaw: r(Math.atan2(-r20, Math.hypot(r00, r10))), pitch: r(Math.atan2(r21, r22)), roll: r(Math.atan2(r10, r00)) };
+  }
+  /* Iris position inside each eye, -1 (one corner) .. +1 (other corner). Uses the 478-point mesh (iris 468-477). */
+  function gaze(lm) {
+    if (!lm || lm.length < 478) return null;
+    const eye = (outer, inner, top, bot, iris) => {
+      const c = iris.reduce((a, i) => ({ x: a.x + lm[i].x / iris.length, y: a.y + lm[i].y / iris.length }), { x: 0, y: 0 });
+      const w = lm[inner].x - lm[outer].x, hgt = lm[bot].y - lm[top].y;
+      return { h: w ? ((c.x - lm[outer].x) / w) * 2 - 1 : 0, v: hgt ? ((c.y - lm[top].y) / hgt) * 2 - 1 : 0, open: w ? Math.abs(hgt / w) : 0 };
+    };
+    const a = eye(33, 133, 159, 145, [468, 469, 470, 471, 472]), b = eye(263, 362, 386, 374, [473, 474, 475, 476, 477]);
+    return { h: (a.h - b.h) / 2, v: (a.v + b.v) / 2, open: (a.open + b.open) / 2 };
+  }
+  /* Posture from pose landmarks (0 nose, 7/8 ears, 11/12 shoulders). Descriptive only. */
+  function posture(pl) {
+    if (!pl || pl.length < 13) return null;
+    const L = pl[11], R = pl[12]; if ((L.visibility != null && L.visibility < 0.5) || (R.visibility != null && R.visibility < 0.5)) return null;
+    const tilt = Math.round(Math.atan2(R.y - L.y, R.x - L.x) * 180 / Math.PI);
+    const tiltAbs = Math.min(Math.abs(tilt), Math.abs(180 - Math.abs(tilt)));
+    const sw = Math.hypot(R.x - L.x, R.y - L.y) || 1, my = (L.y + R.y) / 2;
+    const ears = (pl[7].y + pl[8].y) / 2;
+    return { shoulderTilt: tiltAbs, headHeight: Math.round(((my - ears) / sw) * 100) / 100 };
+  }
+  function blinkCounter(threshold) {
+    let closed = false, n = 0; const th = threshold || 0.12;
+    return { push(open) { if (open == null) return n; if (!closed && open < th) { closed = true; n++; } else if (closed && open > th * 1.4) closed = false; return n; }, get count() { return n; } };
+  }
+
+  /* ---------- spaced review (SM-2 style intervals) ---------- */
+  function schedule(card, score, now) {
+    card = card || { reps: 0, ease: 2.5, interval: 0, due: 0 };
+    const q = score >= 90 ? 5 : score >= 75 ? 4 : score >= 60 ? 3 : score >= 40 ? 2 : 1;
+    const c = { reps: card.reps, ease: card.ease, interval: card.interval };
+    if (q < 3) { c.reps = 0; c.interval = 1; }
+    else { c.reps++; c.interval = c.reps === 1 ? 1 : c.reps === 2 ? 3 : Math.round(c.interval * c.ease); }
+    c.ease = clamp(c.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)), 1.3, 2.8);
+    c.due = (now != null ? now : Date.now()) + c.interval * 864e5;
+    return c;
+  }
+
+  /* ---------- whole-state vault ---------- */
+  async function vaultKey(pass, saltB64) { const salt = saltB64 ? unb64(saltB64) : root.crypto.getRandomValues(new Uint8Array(16)); return { key: await deriveKey(pass, salt), salt: b64(salt) }; }
+  async function seal(key, obj) {
+    const iv = root.crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await root.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+    return { iv: b64(iv), ct: b64(ct) };
+  }
+  async function open(key, box) { const pt = await root.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct)); return JSON.parse(new TextDecoder().decode(pt)); }
+
+  const BG = { VERSION, headPose, gaze, posture, blinkCounter, schedule, vaultKey, seal, open, pctl, clamp, clone, mean, std, deepMerge, normalize, levenshtein, similarity, countFillers, wordCount, rms, pitch, speechReport, difficulty, applyPatch, healthCheck, nextVersion, sandbox, encryptString, decryptString, PATCHABLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = BG; else root.BG = BG;
 })(typeof window !== 'undefined' ? window : globalThis);
