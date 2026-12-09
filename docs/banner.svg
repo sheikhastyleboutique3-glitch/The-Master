@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" role="img" aria-label="BENE GESSERIT banner">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="0%" r="90%"><stop offset="0" stop-color="#2a2110"/><stop offset="0.6" stop-color="#0d0b07"/><stop offset="1" stop-color="#07070a"/></radialGradient>
+    <linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8c6d2c"/><stop offset="0.5" stop-color="#e3c46f"/><stop offset="1" stop-color="#8c6d2c"/></linearGradient>
+  </defs>
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#gold)" opacity="0.35">
+    <circle cx="640" cy="180" r="170" stroke-width="1"/>
+    <circle cx="640" cy="180" r="130" stroke-width="1"/>
+    <circle cx="640" cy="180" r="210" stroke-width="0.6"/>
+  </g>
+  <path d="M520 180 Q640 96 760 180 Q640 264 520 180Z" fill="none" stroke="url(#gold)" stroke-width="3" opacity="0.9"/>
+  <circle cx="640" cy="180" r="30" fill="url(#gold)"/>
+  <circle cx="640" cy="180" r="11" fill="#07070a"/>
+  <text x="640" y="82" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" letter-spacing="14" fill="url(#gold)">BENE GESSERIT</text>
+  <text x="640" y="300" text-anchor="middle" font-family="Georgia, serif" font-size="20" letter-spacing="6" fill="#a89f8a">AUTONOMOUS INTELLIGENCE SYSTEM</text>
+  <text x="640" y="334" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" letter-spacing="3" fill="#6f6755">MIND · VOICE · OBSERVATION · STRATEGY</text>
+  <line x1="60" y1="180" x2="470" y2="180" stroke="url(#gold)" stroke-width="1" opacity="0.5"/>
+  <line x1="810" y1="180" x2="1220" y2="180" stroke="url(#gold)" stroke-width="1" opacity="0.5"/>
+</svg>
