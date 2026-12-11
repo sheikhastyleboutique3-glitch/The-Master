@@ -84,6 +84,11 @@ const I = win.I18N, D = win.BGDATA;
     const k2 = await BG.vaultKey('passphrase-1', k.salt); assert.deepEqual(await BG.open(k2.key, box), obj);
     const bad = await BG.vaultKey('wrong', k.salt); await assert.rejects(() => BG.open(bad.key, box));
   });
+  await T('spoken lesson content complete in ar/en/fr for every skill', () => {
+    const vm2 = require('node:vm'); const w2 = {}; vm2.createContext(w2); w2.window = w2; vm2.runInContext(fs.readFileSync(path.join(__dirname, '../js/voicedata.js'), 'utf8'), w2);
+    const V = w2.BGVOICE; for (const sk of D.SKILLS) { assert.ok(V.TF[sk] && V.TF[sk].length >= 2, sk); for (const [st, tr, ex] of V.TF[sk]) { assert.equal(typeof tr, 'boolean'); for (const lg of ['ar', 'en', 'fr']) { assert.ok(st[lg] && ex[lg], sk + lg); } } }
+    for (const it of V.TALK) for (const lg of ['ar', 'en', 'fr']) assert.ok(it[lg]);
+  });
   await T('versioning', () => { assert.equal(BG.nextVersion('1.0.0'), '1.0.1'); assert.equal(BG.nextVersion('1.2.9'), '1.2.10'); });
   await T('vault encrypts and decrypts; wrong passphrase fails', async () => {
     const box = await BG.encryptString('sk-secret-123', 'correct horse'); assert.ok(!JSON.stringify(box).includes('secret'));
@@ -95,20 +100,20 @@ const I = win.I18N, D = win.BGDATA;
     for (const key of ke) { const ph = (s) => (s.match(/\{\d\}/g) || []).sort().join(); assert.equal(ph(I.ar[key]), ph(I.en[key]), key + ' ar'); assert.equal(ph(I.fr[key]), ph(I.en[key]), key + ' fr'); assert.ok(I.en[key].length && I.ar[key].length && I.fr[key].length, key); }
   });
   await T('i18n: every key referenced in code exists', () => {
-    const src = ['ui', 'exercises', 'labs', 'screens', 'vision', 'agents', 'companion'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
+    const src = ['ui', 'exercises', 'labs', 'screens', 'vision', 'agents', 'companion', 'tutor'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
     const keys = new Set([...src.matchAll(/\bt\('([a-zA-Z0-9_]+)'(?!\s*\+)/g)].map((m) => m[1]));
     for (const m of src.matchAll(/'((?:pp|hwl)_\d)'/g)) keys.add(m[1]);
     const dyn = {
-      s_: ['welcome', 'command', 'chat', 'lock', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      s_: ['welcome', 'command', 'tutor', 'chat', 'lock', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
       ex_: Object.keys(D.SKILL_OF).concat(['balance']), sk_: D.SKILLS, lv_: [1, 2, 3, 4], col_: D.COLORS.map((c) => c.id), cls_: ['obs', 'int'], risk_: ['high', 'med', 'low'],
       vs_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], vp_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], shadow_: [1, 2, 3, 4, 5, 6], vc_mode_: ['web', 'native', 'ai', 'manual'],
-      ag_: ['master', 'neuro', 'observer', 'voice', 'strategist', 'researcher', 'evolution'], tool_: ['actions', 'research', 'progress', 'system'], hk_ev_: ['result', 'report'], rm_: ['done', 'partial', 'todo'],
-      tip_: ['generic', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      ag_: ['master', 'neuro', 'observer', 'voice', 'strategist', 'researcher', 'evolution'], tool_: ['actions', 'research', 'progress', 'system'], hk_ev_: ['result', 'report'], rm_: ['done', 'partial', 'todo'], lt_m_: ['lesson', 'conversation', 'drill', 'language'], lt_e_: ['gemini', 'openai', 'pipeline', 'offline'], lt_how_: ['gemini', 'openai', 'pipeline', 'offline'], lt_s_: ['idle', 'listening', 'speaking', 'thinking'], pk2_: ['chat', 'gemini-live', 'openai-realtime'], lt_confirm_: ['live', 'local'], lt_up_: ['offline', 'pipeline'],
+      tip_: ['generic', 'tutor', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
       mk_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'reco', 'note'],
       rec_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'band_low', 'band_mid', 'band_high'],
       vcrit_: ['pace', 'fillers', 'pauses', 'volume', 'pitchvar'], chk_: ['patch', 'health', 'monotone', 'deterministic', 'speed', 'isolation'], pk_: ['flag', 'manual', 'research'], ps_: ['new', 'tested', 'applied', 'rejected', 'failed', 'noted'],
       prop_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], propd_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], rel_: ['scholarly', 'encyclopedic', 'community'],
-      role_: ['reasoning', 'coaching', 'vision', 'speech', 'research', 'summarization', 'code'], st_: ['ok', 'no', 'denied', 'ask', 'partial'],
+      role_: ['live', 'reasoning', 'coaching', 'vision', 'speech', 'research', 'summarization', 'code'], st_: ['ok', 'no', 'denied', 'ask', 'partial'],
       hw_: ['pressure', 'secure', 'cam_front', 'cam_rear', 'mic', 'acc', 'gyro', 'mag', 'light', 'motion', 'orient', 'prox', 'gps', 'face', 'sr', 'tts', 'vib', 'gl'], f_: ['cam', 'face', 'gaze', 'voice', 'transcribe', 'speak', 'balance', 'env', 'prox'],
     };
     for (const [p, ids] of Object.entries(dyn)) for (const id of ids) keys.add(p + id);

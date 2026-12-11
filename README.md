@@ -4,7 +4,7 @@
 
 <br/>
 
-![version](https://img.shields.io/badge/version-1.1.0-c9a24b?style=for-the-badge&labelColor=07070a)
+![version](https://img.shields.io/badge/version-1.2.0-c9a24b?style=for-the-badge&labelColor=07070a)
 ![platform](https://img.shields.io/badge/Android-PWA-c9a24b?style=for-the-badge&logo=android&logoColor=c9a24b&labelColor=07070a)
 ![languages](https://img.shields.io/badge/ar%20·%20en%20·%20fr-RTL%20ready-c9a24b?style=for-the-badge&labelColor=07070a)
 ![build](https://img.shields.io/badge/build%20step-none-c9a24b?style=for-the-badge&labelColor=07070a)
@@ -29,6 +29,20 @@ Most "brain training" apps are games with a score. This one is a curriculum with
 ---
 
 ## ✦ Features
+
+### New in 1.2: the Live Master 🎧
+
+A voice-first tutor that **talks to you directly**, listens, answers, and teaches like a live coach. Open **🎧 Live Master** in the bottom bar and press Start.
+
+| Engine (chosen automatically) | What you get |
+|---|---|
+| **Gemini Live** | Natural speech in both directions like a phone call, its own voice, live camera frames, and app tools (lessons, progress, scoring, goals). |
+| **OpenAI Realtime** | Natural speech over WebRTC; you can interrupt by speaking; "Let it see" sends a photo. |
+| **Any chat model + phone voice** | Streamed answers spoken sentence by sentence, phone speech recognition, tool calls. |
+| **Offline teacher** (no internet) | Explains lessons aloud, asks true/false questions, runs spoken drills (memory, attention, reasoning, observation, Stroop, negotiation, breathing), scores you. |
+
+Session types: **Teach me**, **free coaching**, **spoken drills**, **language practice** (Arabic, English, French). Say "repeat", "slower" or "stop" at any time. Transcripts are saved to Conversations. Sessions stop automatically after 15 minutes to cap API costs.
+**Setup for real-time voice:** Network → tap **Gemini Live** or **OpenAI Realtime** → paste your API key → choose a passphrase → Save.
 
 ### New in 1.1
 
@@ -93,14 +107,14 @@ Daily and weekly performance, per-skill scores with trends, consistency, milesto
 </tr>
 </table>
 
-### All 16 screens
+### All 17 screens
 
-| | | | |
-|---|---|---|---|
-| ✦ Welcome | ◈ Command Center | ✉ Conversations | ⌬ Academy |
-| ◉ Camera Lab | ♪ Voice Lab | ◎ Observation Lab | ✧ Cognitive |
-| ♞ Strategy | ⌕ Research | ∞ Evolution | ▥ Analytics |
-| ⌁ Device Diagnostics | ⇄ Network & AI | ⛨ Security | ⚙ Settings |
+| | | | | |
+|---|---|---|---|---|
+| ✦ Welcome | ◈ Command Center | 🎧 Live Master | ✉ Conversations | ⌬ Academy |
+| ◉ Camera Lab | ♪ Voice Lab | ◎ Observation Lab | ✧ Cognitive | ♞ Strategy |
+| ⌕ Research | ∞ Evolution | ▥ Analytics | ⌁ Device Diagnostics | ⇄ Network & AI |
+| ⛨ Security | ⚙ Settings | | | |
 
 ---
 
@@ -197,6 +211,7 @@ Proposals can only toggle training-behaviour flags. They cannot touch permission
 |---|---|---|
 | Exercises, scoring, spaced review | ✅ Working | Formulas shown before and after each run |
 | Voice analysis (YIN pitch, pace, fillers, pauses) | ✅ Working | Transcription: browser, Android native, or your AI speech model |
+| Live Master (real-time voice tutor) | ✅ Working | Gemini Live / OpenAI Realtime need your API key; the offline teacher needs nothing |
 | Master voice and live voice conversation | ✅ Working | Quality depends on installed Android voices |
 | Conversations, agents, tool use, attachments | ✅ Working | Full understanding of files and images needs an AI provider you add |
 | Face landmarks, gaze, head pose, posture | ✅ Working | Gaze is approximate (±10–15°); presence measurements only |
@@ -236,11 +251,11 @@ Ranked by `0.35 usefulness + 0.25 feasibility + 0.25 safety + 0.15 performance`.
 ## ✦ Quality
 
 ```bash
-node tests/core.test.js                                   # 20 logic and i18n checks
-npm i --no-save jsdom@25.0.1 && node tests/smoke.jsdom.js # 59 headless UI checks (also run in CI)
+node tests/core.test.js                                   # 21 logic and i18n checks
+npm i --no-save jsdom@25.0.1 && node tests/smoke.jsdom.js # 75 headless UI checks (also run in CI)
 ```
 
-Covers: all 16 screens in three languages, the companion robot, agent tool calls, attachments, webhooks, vault lock/unlock, native-plugin paths, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
+Covers: all 17 screens, the four Live Master engines (mocked WebSocket / WebRTC / streaming), in three languages, the companion robot, agent tool calls, attachments, webhooks, vault lock/unlock, native-plugin paths, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
 **Not yet covered:** real camera and microphone on the HONOR 400, text-to-speech voice quality, and visual review on device.
 
 ---
@@ -254,7 +269,7 @@ Tokens for Figma (Tokens Studio format) are in [`design/tokens.json`](design/tok
 bene-gesserit/
 ├── index.html · sw.js · manifest.webmanifest
 ├── css/app.css
-├── js/        i18n · core · data · ui · exercises · labs · vision · screens · agents · companion · main
+├── js/        i18n · core · data · ui · exercises · labs · vision · screens · agents · companion · voicedata · tutor · main
 ├── native/    Android sensor plugin (Java)
 ├── scripts/   build helpers (www, MediaPipe bundling, Android patch)
 ├── design/    tokens.json
@@ -272,6 +287,7 @@ bene-gesserit/
 - واجهة عربية (من اليمين إلى اليسار) وإنجليزية وفرنسية.
 - أكاديمية من 4 مستويات و16 درسًا، وكل درس يعرض هدفه وتفسيره العلمي ومعادلة تقييمه.
 - مختبر صوت يقيس السرعة والوقفات وكلمات الحشو، ولا يخزّن أي تسجيل.
+- **المعلّم الحي 🎧**: يتحدث معك مباشرة بصوته ويسمعك ويعلّمك كمدرّب حي (Gemini Live أو OpenAI Realtime)، ويعمل أيضًا دون إنترنت بدروس وتمارين صوتية.
 - محادثات مع المعلّم و6 وكلاء متخصصين أو وكلاء تنشئهم بنفسك، مع إرفاق الملفات والصور، ومحادثة صوتية دون استخدام اليدين، ورؤية عبر الكاميرا بإذنك.
 - روبوت صغير متحرك في كل الشاشات بتعابير مختلفة، يتفاعل مع نتائجك ويذكّرك يوميًا في تطبيق أندرويد.
 - المعلّم لا يدّعي قراءة الأفكار أو كشف الكذب من الوجه أو الصوت. هو يدرّبك على **الملاحظة ثم السؤال**.

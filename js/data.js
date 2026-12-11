@@ -3,7 +3,7 @@
   'use strict';
   const L = (en, ar, fr) => ({ en, ar, fr });
 
-  const SKILL_OF = { schulte: 'attention', breathing: 'regulation', digitspan: 'memory', nback: 'memory', stroop: 'flexibility', pattern: 'reasoning', observe: 'observation', voicelab: 'voice', shadow: 'voice', strategy: 'strategy', combo: 'integrated', calib: 'selfawareness', project: 'mastery', balance: 'balance', camera: 'nonverbal' };
+  const SKILL_OF = { schulte: 'attention', breathing: 'regulation', digitspan: 'memory', nback: 'memory', stroop: 'flexibility', pattern: 'reasoning', observe: 'observation', voicelab: 'voice', shadow: 'voice', strategy: 'strategy', combo: 'integrated', calib: 'selfawareness', project: 'mastery', balance: 'balance', camera: 'nonverbal', tutor: 'integrated' };
   const SKILLS = ['attention', 'regulation', 'memory', 'flexibility', 'reasoning', 'observation', 'voice', 'strategy', 'integrated', 'selfawareness', 'mastery', 'balance', 'nonverbal'];
   const COGNITIVE = ['schulte', 'digitspan', 'stroop', 'pattern', 'nback', 'breathing'];
   const COLORS = [{ id: 'red', hex: '#e0453a' }, { id: 'green', hex: '#3fae5a' }, { id: 'blue', hex: '#3b82f6' }, { id: 'yellow', hex: '#e8c547' }];

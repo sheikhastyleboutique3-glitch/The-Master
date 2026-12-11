@@ -111,15 +111,23 @@
   const TAG = { ar: 'ar-SA', en: 'en-US', fr: 'fr-FR' };
   A.tag = (l) => TAG[l || A.S.lang];
   A.voicesFor = (l) => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter((v) => v.lang.toLowerCase().startsWith(l));
-  A.speak = (text, l) => {
-    l = l || A.S.lang;
-    if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(text); u.lang = TAG[l];
+  A.speak = (text, l, o) => {
+    l = l || A.S.lang; o = o || {};
+    if (!('speechSynthesis' in window) || !text) return false;
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[*_#`>|]+/g, ' ').replace(/\s+/g, ' ').trim()); u.lang = TAG[l];
     const vs = A.voicesFor(l); const pick = vs.find((v) => v.name === A.S.prefs.voice[l]) || vs[0];
     if (pick) u.voice = pick;
-    u.rate = A.S.prefs.rate; u.pitch = A.S.prefs.pitch;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    u.rate = (A.S.prefs.rate || 1) * (o.rate || 1); u.pitch = A.S.prefs.pitch;
+    if (o.onstart) u.onstart = o.onstart; if (o.onend) { u.onend = o.onend; u.onerror = o.onend; } if (o.onboundary) u.onboundary = o.onboundary;
+    if (!o.queue) speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
   };
+  /* Speak and resolve when finished (or after a safety timeout). */
+  A.say = (text, l, o) => new Promise((res) => {
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    const words = String(text || '').split(/\s+/).length;
+    if (!A.speak(text, l, Object.assign({}, o, { onend: fin }))) return fin();
+    setTimeout(fin, 4000 + words * 650 / ((o && o.rate) || 1));
+  });
   A.SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
   A.native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   A.plugin = (name) => {
@@ -157,15 +165,26 @@
     if (!n.usage[id] || n.usage[id].day !== day) n.usage[id] = { day, n: 0 };
     if (n.usage[id].n >= (n.limits[id] || 0)) throw new Error(A.t('err_limit'));
     n.usage[id].n++;
-    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), (init && init.timeout) || 20000);
+    if (init && init.signal) { if (init.signal.aborted) ctl.abort(); else init.signal.addEventListener('abort', () => ctl.abort()); }
     let status = 'ERR';
     try {
-      const r = await fetch(url, Object.assign({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }, init || {}));
-      status = r.type === 'opaque' ? 'sent' : r.status; if (!r.ok && !(init && init.allowOpaque && r.type === 'opaque')) throw new Error('HTTP ' + r.status); return r;
+      const opts = Object.assign({ credentials: 'omit', referrerPolicy: 'no-referrer' }, init || {}); opts.signal = ctl.signal; delete opts.timeout; delete opts.allowOpaque;
+      const r = await fetch(url, opts);
+      status = r.type === 'opaque' ? 'sent' : r.status;
+      if (!r.ok && !(init && init.allowOpaque && r.type === 'opaque')) { let msg = ''; try { const j = await r.clone().json(); msg = (j.error && (j.error.message || j.error)) || ''; } catch (e) { /* ignore */ } throw new Error('HTTP ' + r.status + (msg ? ': ' + String(msg).slice(0, 160) : '')); }
+      return r;
     } finally {
       clearTimeout(to);
       n.log.push({ ts: Date.now(), id, host: new URL(url).host, status }); n.log = n.log.slice(-100); A.save();
     }
+  };
+  /* Gate for long-lived connections (WebSocket / WebRTC): same switches, limits and log as netFetch. Keys are never logged. */
+  A.netOpen = (id, host) => {
+    const n = A.S.net; if (!n.enabled[id]) throw new Error(A.t('err_disconnected'));
+    const day = A.fmtDay(Date.now()); if (!n.usage[id] || n.usage[id].day !== day) n.usage[id] = { day, n: 0 };
+    if (n.usage[id].n >= (n.limits[id] || 0)) throw new Error(A.t('err_limit')); n.usage[id].n++;
+    n.log.push({ ts: Date.now(), id, host, status: 'live' }); n.log = n.log.slice(-100); A.save();
   };
   A.provider = (role) => A.S.providers.find((p) => p.id === A.S.roles[role]);
   A.unlock = async (p) => {
@@ -191,7 +210,7 @@
 
   /* ---------- progress helpers ---------- */
   A.record = (ex, lesson, res, diff) => {
-    const e = { ts: Date.now(), ex, skill: D.SKILL_OF[ex], lesson: lesson || null, score: Math.round(BG.clamp(res.score, 0, 100)), diff, mistakes: (res.mistakes || []).map((m) => ({ k: m.k, n: m.n })) };
+    const e = { ts: Date.now(), ex, skill: res.skill && D.SKILLS.includes(res.skill) ? res.skill : D.SKILL_OF[ex], lesson: lesson || null, score: Math.round(BG.clamp(res.score, 0, 100)), diff, mistakes: (res.mistakes || []).map((m) => ({ k: m.k, n: m.n })) };
     A.S.history.push(e); if (A.S.history.length > 2000) A.S.history.shift();
     if (lesson) A.S.srs[lesson] = BG.schedule(A.S.srs[lesson], e.score, e.ts);
     A.save(); A.emit('result', e); return e;
@@ -225,9 +244,9 @@
   A.ltitle = (l) => l.t[A.S.lang];
 
   /* ---------- router / shell ---------- */
-  const ALL = ['welcome', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
-  const MAIN = ['command', 'chat', 'academy', 'voice', 'analytics'];
-  const ICON = { welcome: '✦', command: '◈', chat: '✉', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
+  const ALL = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
+  const MAIN = ['command', 'tutor', 'chat', 'academy', 'analytics'];
+  const ICON = { welcome: '✦', command: '◈', tutor: '🎧', chat: '✉', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
   A.go = (name) => { if (location.hash === '#' + name) A.render(); else location.hash = '#' + name; };
   A.view = (titleKey) => {
     const v = document.getElementById('view'); v.replaceChildren();

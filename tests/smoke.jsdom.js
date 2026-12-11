@@ -17,14 +17,14 @@ w.fetch = async (url) => { fetched.push(url);
   if (/wikipedia/.test(url)) return { ok: true, status: 200, json: async () => ({ query: { search: [{ title: 'Working memory', pageid: 1, snippet: 'a <span class="x">test</span>' }] } }) };
   if (/huggingface/.test(url)) return { ok: true, status: 200, json: async () => ([{ id: 'org/whisper-ar', downloads: 5, createdAt: '2020-01-01T00:00:00Z', pipeline_tag: 'asr' }]) };
   return { ok: false, status: 500, json: async () => ({}) }; };
-for (const f of ['i18n', 'core', 'data', 'ui', 'exercises', 'labs', 'vision', 'screens', 'agents', 'companion']) w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'));
+for (const f of ['i18n', 'core', 'data', 'ui', 'exercises', 'labs', 'vision', 'screens', 'agents', 'companion', 'voicedata', 'tutor']) w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'));
 const A = w.A, BG = w.BG, D = w.BGDATA; let n = 0;
 const ok = (m) => { n++; console.log('ok  ', m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $$ = (s, el) => [...(el || w.document).querySelectorAll(s)];
 A.confirm = async () => true; A.ask = async () => 'correct horse battery';
 A.S.onboarded = true; A.S.name = 'Test';
-const SCREENS = ['welcome', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
+const SCREENS = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
 
 (async () => {
   A.buildShell();
@@ -38,7 +38,7 @@ const SCREENS = ['welcome', 'command', 'chat', 'academy', 'camera', 'voice', 'ob
   }
   assert.equal(A.S.errors.length, 0, 'runtime errors: ' + JSON.stringify(A.S.errors));
   assert.deepEqual([...(A.missing || [])], [], 'missing i18n keys at runtime');
-  ok('all 16 screens render in ar/en/fr with no errors and no missing translations');
+  ok('all 17 screens render in ar/en/fr with no errors and no missing translations');
   A.setLang('ar'); assert.equal(w.document.documentElement.dir, 'rtl'); A.setLang('en'); assert.equal(w.document.documentElement.dir, 'ltr'); A.setLang('fr'); assert.equal(w.document.documentElement.lang, 'fr'); A.setLang('en');
   ok('RTL/LTR switching');
 
@@ -216,6 +216,119 @@ const SCREENS = ['welcome', 'command', 'chat', 'academy', 'camera', 'voice', 'ob
   w.location.hash = '#settings'; A.render(); assert.ok(w.document.body.classList.contains('locked') && w.document.getElementById('view').textContent.includes(A.t('vault_locked')));
   await A.unlockVault('vault-pass-123'); assert.ok(!A.locked && A.S.memory.some((m) => m.text === 'VERY-PRIVATE-NOTE')); ok('vault: lock screen, wrong passphrase refused, right passphrase restores data');
   await A.disableVault(); assert.ok(w.localStorage.getItem('bg.state.v1').includes('VERY-PRIVATE-NOTE')); ok('vault can be turned off');
-  assert.equal(A.S.errors.length, 0, JSON.stringify(A.S.errors)); assert.deepEqual([...(A.missing || [])], []); ok('no runtime errors and no missing translations after all v1.1 flows');
+
+  // ===== v1.2 Live Master =====
+  A.S.lang = 'en'; A.buildShell();
+  const P = A.tutorParse;
+  assert.equal(P.toDigits('٤ ٧ ٢'), '472'); assert.equal(P.toDigits('four seven two'), '472'); assert.equal(P.toDigits('اربعه سبعه اثنين'), '472'); assert.equal(P.toDigits('quatre sept deux'), '472');
+  assert.equal(P.toNumber('it is 32'), 32); assert.equal(P.toNumber('٦٤'), 64); assert.equal(P.toNumber('five'), 5); assert.equal(P.toNumber('خمسه'), 5);
+  assert.equal(P.yesNo('صحيح'), true); assert.equal(P.yesNo('faux'), false); assert.equal(P.yesNo('I think it is true'), true); assert.equal(P.choice('the second one'), 2); assert.equal(P.choice('الخيار الثالث'), 3);
+  assert.equal(P.colorOf('أزرق'), 'blue'); assert.equal(P.colorOf('rouge'), 'red'); assert.equal(P.intent('أعد من فضلك'), 'repeat'); assert.equal(P.intent('arrête'), 'stop');
+  ok('spoken answers understood in Arabic, English and French (digits, numbers, true/false, choices, colours, commands)');
+
+  const spoken = []; w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { speaking: false, cancel() {}, getVoices: () => [], speak(u) { spoken.push(u.text); realST(() => { u.onstart && u.onstart(); u.onend && u.onend(); }, 2); } };
+  A.S.providers = []; A.S.roles = {}; A.keys = {}; delete w.SpeechRecognition; delete w.webkitSpeechRecognition;
+  assert.equal(A.tutorEngine().kind, 'offline');
+  // offline teacher: full spoken lesson driven by answer buttons / typed answers
+  A.S.history = []; w.location.hash = '#tutor'; A.render(); let tv = w.document.getElementById('view');
+  assert.ok(tv.querySelector('svg.bot-xl') && tv.textContent.includes(A.t('lt_e_offline')));
+  tv.querySelector('.lt-go').click(); let guard2 = 0;
+  while (!A.S.history.some((x) => x.ex === 'tutor') && guard2++ < 600) {
+    const btn = $$('.lt-choices button', tv)[0];
+    if (btn) btn.click(); else if (/Listening/.test(tv.querySelector('.lt-state').textContent)) { const ti = $$('input.inp', tv).find((x) => x.placeholder === A.t('lt_type_ph')); ti.value = '3'; $$('button', tv).find((b) => b.textContent === A.t('send')).click(); }
+    await sleep(8);
+  }
+  const tr = A.S.history.find((x) => x.ex === 'tutor'); assert.ok(tr && D.SKILLS.includes(tr.skill), 'tutor result');
+  assert.ok(spoken.some((x) => x.includes(A.t('lt_lesson_intro', D.LESSONS[0].t.en))) && spoken.some((x) => x.startsWith(A.t('lt_tf'))));
+  ok('offline teacher speaks the lesson, asks true/false questions, runs a spoken drill and records a score (' + tr.skill + ' ' + tr.score + ')');
+  tv.querySelector('.lt-go').click(); await sleep(20); assert.ok(w.document.getElementById('rec').classList.contains('hidden')); assert.ok(A.S.chats[0].title.includes(A.t('lt_title')));
+  ok('ending the session stops listening and saves the spoken transcript to Conversations');
+
+  // --- Gemini Live engine with mocked WebSocket + Web Audio ---
+  let proc = null; const ctxs = [];
+  w.AudioContext = function (o) { ctxs.push(this); this.sampleRate = (o && o.sampleRate) || 48000; Object.defineProperty(this, 'currentTime', { get: () => w.performance.now() / 1000 }); this.destination = {};
+    this.createMediaStreamSource = () => ({ connect() {}, disconnect() {} }); this.createScriptProcessor = () => (proc = { connect() {}, disconnect() {}, onaudioprocess: null });
+    this.createGain = () => ({ gain: { value: 1 }, connect() {} }); this.createAnalyser = () => ({ fftSize: 512, connect() {}, getByteTimeDomainData(d) { d.fill(140); } });
+    this.createBuffer = (c, n, r) => ({ duration: n / r, getChannelData: () => new Float32Array(n) }); this.createBufferSource = () => ({ connect() {}, start() {}, stop() {}, onended: null });
+    this.resume = async () => {}; this.close = () => {}; };
+  let tracksStopped = 0;
+  Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => tracksStopped++ }] }) } });
+  class MockWS { constructor(u) { this.url = u; this.sent = []; this.readyState = 1; MockWS.last = this; realST(() => this.onopen && this.onopen(), 1); } send(d) { this.sent.push(JSON.parse(d)); } close(c) { this.readyState = 3; this.closedWith = c; } }
+  w.WebSocket = MockWS;
+  const gEnc = await BG.encryptString('AIza-test-key', 'correct horse battery');
+  A.S.providers = [{ id: 'g1', kind: 'gemini-live', name: 'Gemini Live', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-4-live', voice: 'Charon', enc: gEnc, consent: true }]; A.S.roles = { live: 'g1' }; A.keys = {};
+  assert.equal(A.tutorEngine().kind, 'gemini');
+  w.location.hash = '#tutor'; A.render(); tv = w.document.getElementById('view'); assert.ok(tv.textContent.includes(A.t('lt_e_gemini')));
+  tv.querySelector('.lt-go').click(); await sleep(60);
+  const ws = MockWS.last; assert.ok(ws && ws.url.startsWith('wss://generativelanguage.googleapis.com/') && ws.url.endsWith('key=AIza-test-key'));
+  const setup = ws.sent[0].setup; assert.equal(setup.model, 'models/gemini-4-live'); assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO']); assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Charon');
+  const rr2 = setup.tools[0].functionDeclarations.find((d) => d.name === 'record_result'); assert.equal(rr2.parameters.type, 'OBJECT'); assert.equal(rr2.parameters.properties.score.type, 'NUMBER');
+  assert.ok(setup.systemInstruction.parts[0].text.includes('THE MASTER') && setup.inputAudioTranscription && setup.outputAudioTranscription);
+  ok('Gemini Live: WebSocket opened with your key, native-audio setup, voice, system brief and app tools');
+  assert.ok(!JSON.stringify(A.S.net.log).includes('AIza')); ok('Gemini key never written to the network log');
+  const msg = (o) => ws.onmessage({ data: JSON.stringify(o) });
+  msg({ setupComplete: {} }); await sleep(20);
+  assert.ok(ws.sent.some((x) => x.realtimeInput && x.realtimeInput.text)); proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(4096).fill(0.1) } });
+  const au = ws.sent.find((x) => x.realtimeInput && x.realtimeInput.audio); assert.equal(au.realtimeInput.audio.mimeType, 'audio/pcm;rate=16000'); assert.equal(atob(au.realtimeInput.audio.data).length, 8192); // 4096 samples x 16-bit at 16 kHz
+  ok('microphone streams 16 kHz PCM to Gemini after setup');
+  assert.ok(!w.document.getElementById('rec').classList.contains('hidden')); ok('recording indicator visible for the whole live session');
+  const pcm = btoa(String.fromCharCode(...new Uint8Array(new Int16Array(2400).fill(1000).buffer)));
+  msg({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: pcm } }] }, outputTranscription: { text: 'Welcome, learner.' } } }); await sleep(10);
+  assert.ok(tv.querySelector('.lt-captions').textContent.includes('Welcome, learner.')); assert.equal(tv.querySelector('svg.bot-xl').getAttribute('data-mood'), 'speaking');
+  ok('Gemini speech is played, captioned, and the robot face switches to speaking');
+  msg({ serverContent: { inputTranscription: { text: 'teach me memory' } } }); await sleep(5); assert.ok(tv.querySelector('.lt-captions').textContent.includes('teach me memory'));
+  A.S.history = []; msg({ toolCall: { functionCalls: [{ id: 'f1', name: 'record_result', args: { skill: 'memory', score: 82 } }, { id: 'f2', name: 'get_lesson_content', args: { lesson_id: 'memory' } }] } }); await sleep(30);
+  const resp = ws.sent.find((x) => x.toolResponse); assert.deepEqual(resp.toolResponse.functionResponses.map((r) => r.id), ['f1', 'f2']); assert.ok(/Recorded 82/.test(resp.toolResponse.functionResponses[0].response.result)); assert.ok(JSON.parse(resp.toolResponse.functionResponses[1].response.result).objective);
+  assert.ok(A.S.history.some((x) => x.ex === 'tutor' && x.skill === 'memory' && x.score === 82));
+  ok('Gemini tool calls run in the app (score recorded, lesson content returned) and results are sent back');
+  msg({ serverContent: { interrupted: true } }); await sleep(5); assert.equal(tv.querySelector('svg.bot-xl').getAttribute('data-mood'), 'listening'); ok('barge-in: playback stops when the learner interrupts');
+  msg({ toolCall: { functionCalls: [{ id: 'f3', name: 'end_session', args: {} }] } }); await sleep(10); msg({ serverContent: { turnComplete: true } }); await sleep(120);
+  assert.equal(ws.closedWith, 1000); assert.ok(tracksStopped >= 1); assert.ok(w.document.getElementById('rec').classList.contains('hidden'));
+  ok('end_session closes the socket cleanly, stops the microphone and hides the indicator');
+
+  // --- OpenAI Realtime engine with mocked WebRTC ---
+  const oEnc = await BG.encryptString('sk-live-test', 'correct horse battery');
+  A.S.providers = [{ id: 'o1', kind: 'openai-realtime', name: 'OpenAI Realtime', baseUrl: 'https://api.openai.com/v1', model: 'gpt-realtime-2.1', voice: 'marin', enc: oEnc, consent: true }]; A.S.roles = { live: 'o1' }; A.keys = {};
+  const ofetch = []; w.fetch = async (url, init) => { ofetch.push({ url, init }); if (/client_secrets/.test(url)) return { ok: true, status: 200, json: async () => ({ value: 'ek_123' }) }; if (/realtime\/calls/.test(url)) return { ok: true, status: 201, text: async () => 'v=0 answer' }; return { ok: false, status: 404, json: async () => ({}) }; };
+  let dc = null, remote = null;
+  w.RTCPeerConnection = function () { this.addTrack = () => {}; this.createDataChannel = (l) => (dc = { label: l, readyState: 'open', sent: [], send(d) { this.sent.push(JSON.parse(d)); }, close() { this.readyState = 'closed'; } }); this.createOffer = async () => ({ type: 'offer', sdp: 'v=0 offer' }); this.setLocalDescription = async () => {}; this.setRemoteDescription = async (d) => { remote = d; }; this.close = () => { this.closed = true; }; };
+  w.location.hash = '#tutor'; A.render(); tv = w.document.getElementById('view'); tv.querySelector('.lt-go').click(); await sleep(80);
+  const csec = ofetch.find((x) => /client_secrets/.test(x.url)); assert.equal(csec.init.headers.Authorization, 'Bearer sk-live-test'); const csb = JSON.parse(csec.init.body); assert.equal(csb.session.type, 'realtime'); assert.equal(csb.session.model, 'gpt-realtime-2.1'); assert.equal(csb.session.audio.output.voice, 'marin');
+  const call = ofetch.find((x) => /realtime\/calls/.test(x.url)); assert.equal(call.init.headers.Authorization, 'Bearer ek_123'); assert.equal(call.init.headers['Content-Type'], 'application/sdp'); assert.equal(remote.sdp, 'v=0 answer'); assert.equal(dc.label, 'oai-events');
+  ok('OpenAI Realtime: short-lived client secret minted, WebRTC SDP exchanged with the ephemeral key only');
+  dc.onopen(); const su = dc.sent.find((x) => x.type === 'session.update' && x.session.tools); assert.ok(su.session.tools.some((x) => x.type === 'function' && x.name === 'record_result')); assert.ok(dc.sent.some((x) => x.type === 'response.create'));
+  const om = (o) => dc.onmessage({ data: JSON.stringify(o) });
+  om({ type: 'response.output_audio_transcript.delta', delta: 'Hello ' }); om({ type: 'response.output_audio_transcript.delta', delta: 'student.' }); await sleep(5); assert.ok(tv.querySelector('.lt-captions').textContent.includes('Hello student.'));
+  om({ type: 'conversation.item.input_audio_transcription.completed', transcript: 'remember I train at night' }); await sleep(5); assert.ok(tv.querySelector('.lt-captions').textContent.includes('remember I train at night'));
+  A.S.memory = []; om({ type: 'response.done', response: { output: [{ type: 'function_call', call_id: 'c9', name: 'add_memory', arguments: JSON.stringify({ text: 'Trains at night' }) }] } }); await sleep(30);
+  assert.ok(dc.sent.some((x) => x.type === 'conversation.item.create' && x.item.type === 'function_call_output' && x.item.call_id === 'c9')); assert.ok(A.S.memory.some((m) => m.text === 'Trains at night')); assert.equal(dc.sent.filter((x) => x.type === 'response.create').length, 2);
+  ok('OpenAI Realtime: captions both ways, tool call executed and answered, model asked to continue');
+  $$('button', tv).find((b) => b.textContent.includes(A.t('lt_interrupt'))).click(); assert.ok(dc.sent.some((x) => x.type === 'response.cancel') && dc.sent.some((x) => x.type === 'output_audio_buffer.clear')); ok('interrupt cancels the spoken reply');
+  tv.querySelector('.lt-go').click(); await sleep(10); assert.ok(w.document.getElementById('rec').classList.contains('hidden'));
+
+  // --- Pipeline engine: any chat model + phone voice, streamed sentence by sentence ---
+  const RS = globalThis.ReadableStream, tenc = new TextEncoder();
+  const sse = (parts) => new RS({ start(c) { parts.forEach((p) => c.enqueue(tenc.encode(p))); c.close(); } });
+  const pEnc = await BG.encryptString('sk-chat', 'correct horse battery');
+  A.S.providers = [{ id: 'c1', kind: 'chat', name: 'MockChat', baseUrl: 'https://api.mock.test/v1', model: 'm', enc: pEnc, consent: true }]; A.S.roles = { coaching: 'c1' }; A.keys = {};
+  assert.equal(A.tutorEngine().kind, 'pipeline');
+  let streamCalls = 0;
+  w.fetch = async (url, init) => { const b = JSON.parse(init.body); assert.equal(b.stream, true); streamCalls++;
+    if (streamCalls === 1) return { ok: true, status: 200, body: sse(['data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"t1","function":{"name":"record_","arguments":"{\\"skill\\":\\"voice\\","}}]}}]}\n\n', 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"result","arguments":"\\"score\\":70}"}}]}}]}\n\n', 'data: [DONE]\n\n']) };
+    assert.ok(b.messages.some((m) => m.role === 'tool' && /Recorded 70/.test(m.content)));
+    return { ok: true, status: 200, body: sse(['data: {"choices":[{"delta":{"content":"Good work today. "}}]}\n\n', 'data: {"choices":[{"delta":{"content":"Now tell me your next goal?"}}]}\n\n', 'data: [DONE]\n\n']) }; };
+  spoken.length = 0; A.S.history = [];
+  w.location.hash = '#tutor'; A.render(); tv = w.document.getElementById('view'); tv.querySelector('.lt-go').click(); await sleep(150);
+  assert.equal(streamCalls, 2); assert.ok(A.S.history.some((x) => x.ex === 'tutor' && x.skill === 'voice' && x.score === 70));
+  assert.ok(spoken.includes('Good work today.') && spoken.includes('Now tell me your next goal?'), JSON.stringify(spoken));
+  ok('pipeline: streamed reply spoken sentence by sentence; streamed tool call assembled, executed and fed back');
+  tv.querySelector('.lt-go').click(); await sleep(10);
+  // provider presets in Network
+  w.location.hash = '#network'; A.render(); const nv = w.document.getElementById('view');
+  $$('button', nv).find((b) => b.textContent === 'Gemini Live').click(); const kindSel = $$('select', nv).find((x) => x.querySelector('option[value="gemini-live"]')); assert.equal(kindSel.value, 'gemini-live');
+  ok('one-tap presets fill the Gemini Live / OpenAI Realtime setup');
+  A.S.providers = []; A.S.roles = {};
+  assert.equal(A.S.errors.length, 0, JSON.stringify(A.S.errors)); assert.deepEqual([...(A.missing || [])], []); ok('no runtime errors and no missing translations after all flows');
   console.log(n + ' smoke checks passed'); process.exit(0);
 })().catch((e) => { console.error('SMOKE FAIL', e); process.exit(1); });

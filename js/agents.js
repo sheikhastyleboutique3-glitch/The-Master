@@ -59,6 +59,10 @@
   ];
   const toolSpec = () => TOOLS.map((x) => ({ type: 'function', function: { name: x.name, description: x.d, parameters: { type: 'object', properties: x.p, required: x.req } } }));
   A.agentRuntime = { after: [] };
+  A.agentTools = () => TOOLS;
+  A.runAgentTool = (name, args, ctx) => runTool(name, args, ctx || {});
+  A.progressContext = () => progressContext();
+  A.SAFETY = SAFETY;
   async function runTool(name, args, ctx) {
     A.audit('agent_tool', name);
     switch (name) {

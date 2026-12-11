@@ -121,3 +121,20 @@ body.locked .bnav,body.locked .drawer,body.locked .langs{display:none}
 .bot[data-mood=sleep] .b-eye{transform:scaleY(.12)}.bot[data-mood=sleep] .b-z{display:inline;animation:zz 2s ease-in-out infinite}.bot[data-mood=sleep] .b-eyes{animation:none}.bot[data-mood=sleep]{animation-duration:7s}
 @keyframes zz{0%{opacity:0;transform:translateY(4px)}50%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.bot{animation:none}}
+/* --- v1.2: Live Master --- */
+.lt-cta{min-height:60px;font-size:1.1rem;margin-block:4px 10px;box-shadow:0 0 24px rgba(201,162,75,.35)}
+.lt-stage{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;background:radial-gradient(400px 260px at 50% 20%,rgba(201,162,75,.12),transparent 70%);border-radius:var(--r)}
+.lt-top{justify-content:space-between;width:100%}
+.bot.bot-xl{width:min(62vw,260px);height:min(62vw,260px);filter:drop-shadow(0 0 28px rgba(201,162,75,.45))}
+.bot.bot-xl.lip .m-speaking{animation:none;transform:scaleY(calc(.35 + var(--lvl,0) * 1.6))}
+.bot.bot-xl[data-mood=listening]{filter:drop-shadow(0 0 30px rgba(127,191,127,.55))}
+.bot.bot-xl[data-mood=thinking] .b-eyes{animation:think 1.2s ease-in-out infinite}@keyframes think{50%{transform:translateX(6px)}}
+.lt-state{font-family:Georgia,"Noto Naskh Arabic",serif;font-size:1.15rem;color:var(--gold);min-height:1.6em;position:relative;padding-inline:14px}
+.lt-state.s-listening{color:var(--good)}
+.lt-state.s-listening::after{content:"";position:absolute;inset-inline-start:0;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--good);transform:scale(calc(1 + var(--u,0) * 1.6))}
+.lt-go{max-width:420px;min-height:56px;font-size:1.1rem}
+.lt-ctrl{justify-content:center}
+.lt-choices{justify-content:center;max-width:520px}
+.lt-captions{width:100%;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+.lt-cam{width:132px;height:99px;object-fit:cover;border-radius:12px;border:1px solid var(--gold);transform:scaleX(-1)}
+.lt-stage .row:last-child{width:100%}

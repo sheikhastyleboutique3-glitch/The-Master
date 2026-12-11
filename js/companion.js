@@ -29,6 +29,7 @@
     return s;
   }
 
+  A.botFace = () => buildFace();
   function mood(m, ms) {
     if (!face || !MOODS.includes(m)) return; face.setAttribute('data-mood', m);
     clearTimeout(moodT); if (ms) moodT = setTimeout(() => mood('idle'), ms);
@@ -65,7 +66,7 @@
     const talk = h('button', { class: 'btn small' + (C().talk ? ' gold' : ''), 'aria-label': t('c_talk'), title: t('c_talk'), onclick: () => { const c = C(); c.talk = !c.talk; A.save(); talk.classList.toggle('gold', c.talk); if (!C().talk && 'speechSynthesis' in window) speechSynthesis.cancel(); } }, '🔊');
     const close = h('button', { class: 'c-x', 'aria-label': t('cancel'), onclick: () => bubble.classList.add('hidden') }, '×');
     bubble = h('div', { class: 'c-bubble hidden', role: 'status', 'aria-live': 'polite' }, close, h('p', { class: 'c-text', dir: 'auto' }), h('div', { class: 'row' }, inp, mic, talk),
-      h('div', { class: 'row wrap c-quick' }, h('button', { class: 'btn small', onclick: () => say(tipFor(A.current), 'happy') }, t('c_tip')), h('button', { class: 'btn small', onclick: () => ask(t('c_q_mission')) }, t('mission')), h('button', { class: 'btn small', onclick: () => ask(t('c_q_progress')) }, t('c_progress'))));
+      h('div', { class: 'row wrap c-quick' }, h('button', { class: 'btn small', onclick: () => say(tipFor(A.current), 'happy') }, t('c_tip')), h('button', { class: 'btn small', onclick: () => ask(t('c_q_mission')) }, t('mission')), h('button', { class: 'btn small', onclick: () => ask(t('c_q_progress')) }, t('c_progress')), h('button', { class: 'btn small gold', onclick: () => A.go('tutor') }, '🎧 ' + t('s_tutor'))));
     el = h('div', { class: 'companion' + (C().visible ? '' : ' hidden') }, bubble, face);
     document.body.append(el, fab);
     mood('idle'); wake();
