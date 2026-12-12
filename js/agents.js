@@ -39,7 +39,8 @@
   function progressContext() {
     const st = A.skillStats().filter((x) => x.n).map((x) => x.skill + '=' + x.avg + (x.trend ? '(' + (x.trend > 0 ? '+' : '') + x.trend + ')' : ''));
     const nl = A.nextLesson(); const goals = (A.S.goals || []).map((g) => g.skill + '>=' + g.target + ': ' + g.text);
-    return 'User training data (local, scores 0-100): ' + (st.join(', ') || 'no sessions yet') + '. Next lesson: ' + (nl ? nl.t.en : 'none') + '. Goals: ' + (goals.join('; ') || 'none') + '.';
+    const bp = A.brainSummary ? A.brainSummary().plan.map((p) => p.kingdom + ' (' + p.reason + ')').join(', ') : '';
+    return 'User training data (local, scores 0-100): ' + (st.join(', ') || 'no sessions yet') + '. Next lesson: ' + (nl ? nl.t.en : 'none') + '. Goals: ' + (goals.join('; ') || 'none') + '.' + (bp ? ' Learning brain recommends training next: ' + bp + '.' : '');
   }
   function systemContext() {
     const E = A.S.evo; return 'App v' + A.version() + '. Flags: ' + JSON.stringify(A.S.flags) + '. Pending proposals: ' + E.proposals.filter((p) => p.status === 'new' || p.status === 'tested').map((p) => p.id).join(',') + '. Recent errors: ' + JSON.stringify(A.S.errors.slice(-5)) + '. Hardware: ' + JSON.stringify((A.S.lastHw || {}).R || {}) + '.';
@@ -55,6 +56,7 @@
     { name: 'search_research', d: 'Search OpenAlex, Wikipedia and Hugging Face. Returns numbered sources.', p: { query: { type: 'string' } }, req: ['query'] },
     { name: 'add_goal', d: 'Save a measurable training goal (user-approved).', p: { skill: { type: 'string', enum: window.BGDATA.SKILLS }, text: { type: 'string' }, target: { type: 'number' } }, req: ['skill', 'text', 'target'] },
     { name: 'add_memory', d: 'Save a short note or preference to the user memory.', p: { text: { type: 'string' } }, req: ['text'] },
+    { name: 'get_brain', d: 'Read the learning brain: per-kingdom forecasts, forecast error, best difficulty and hour, and the recommended training plan.', p: {}, req: [] },
     { name: 'look_camera', d: 'Ask the user for permission, take ONE camera snapshot and describe framing, posture and head position. Never infer emotions, intent or honesty.', p: { question: { type: 'string' } }, req: [] },
   ];
   const toolSpec = () => TOOLS.map((x) => ({ type: 'function', function: { name: x.name, description: x.d, parameters: { type: 'object', properties: x.p, required: x.req } } }));
@@ -73,6 +75,7 @@
       case 'search_research': { const ids = ['openalex', 'wikipedia', 'huggingface'].filter((k) => A.S.net.enabled[k]); const r = await A.research(String(args.query || '').slice(0, 200), ids); ctx.sources = (ctx.sources || []).concat(r.items.slice(0, 6).map((x) => ({ title: x.title, url: x.url, source: x.source, year: x.year }))); return ctx.sources.map((x, i) => '[' + (i + 1) + '] ' + x.title + ' | ' + x.source + ' | ' + (x.year || '?')).join('\n') || 'no results'; }
       case 'add_goal': { const sk = window.BGDATA.SKILLS.includes(args.skill) ? args.skill : 'attention'; const g = { id: Date.now(), skill: sk, text: String(args.text || '').slice(0, 240), target: BG.clamp(+args.target || 80, 50, 100), ts: Date.now(), approved: true }; if (!(await A.confirm(t('tool_goal_q', t('sk_' + sk), g.target, g.text)))) return 'User declined.'; A.S.goals.push(g); A.save(); return 'Goal saved.'; }
       case 'add_memory': { const text = String(args.text || '').slice(0, 500); if (!text) return 'empty'; A.S.memory.push({ id: Date.now(), kind: 'note', text, ts: Date.now() }); A.save(); return 'Saved to memory.'; }
+      case 'get_brain': return A.brainSummary ? JSON.stringify(A.brainSummary()) : 'brain unavailable';
       case 'look_camera': { const r = await A.lookOnce(args.question || ''); return r || 'User declined or camera unavailable.'; }
       default: return 'unknown tool';
     }

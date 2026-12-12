@@ -835,4 +835,138 @@
 
   k(`ex_tutor`, `Live Master session`, `جلسة المعلّم الحي`, `Séance avec le Maître`);
   k(`tip_tutor`, `Press Start and just talk. Say "repeat", "slower" or "stop" any time, or tap me to interrupt.`, `اضغط «ابدأ» وتحدّث فقط. قل «أعد» أو «أبطأ» أو «توقف» في أي وقت، أو اضغط عليّ للمقاطعة.`, `Appuyez sur Démarrer et parlez. Dites « répète », « moins vite » ou « stop » à tout moment, ou touchez-moi pour interrompre.`);
+
+  /* ===== v1.3 The Brain + Seven Kingdoms ===== */
+  k(`s_brain`, `The Brain`, `الدماغ`, `Le Cerveau`);
+  k(`s_kingdoms`, `Seven Kingdoms`, `الممالك السبع`, `Les Sept Royaumes`);
+  k(`ex_kingdoms`, `Seven Kingdoms game`, `لعبة الممالك السبع`, `Partie des Sept Royaumes`);
+  [['mind', 'Kingdom of Mind', 'مملكة العقل', "Royaume de l'Esprit", 'Attention, flexibility and reasoning.', 'الانتباه والمرونة والاستدلال.', 'Attention, flexibilité et raisonnement.'],
+   ['memory', 'Kingdom of Memory', 'مملكة الذاكرة', 'Royaume de la Mémoire', 'Working memory: digit span and n-back.', 'الذاكرة العاملة: مدى الأرقام وn-back.', 'Mémoire de travail : empan et n-back.'],
+   ['voice', 'Kingdom of Voice', 'مملكة الصوت', 'Royaume de la Voix', 'Speech delivery and pronunciation.', 'أداء الكلام والنطق.', 'Diction et prononciation.'],
+   ['observation', 'Kingdom of Sight', 'مملكة البصيرة', 'Royaume du Regard', 'Observation, interpretation and on-camera presence.', 'الملاحظة والتفسير والحضور أمام الكاميرا.', 'Observation, interprétation et présence à la caméra.'],
+   ['strategy', 'Kingdom of Strategy', 'مملكة الاستراتيجية', 'Royaume de la Stratégie', 'Negotiation, simulations and the Seven Kingdoms game.', 'التفاوض والمحاكاة ولعبة الممالك السبع.', 'Négociation, simulations et le jeu des Sept Royaumes.'],
+   ['calm', 'Kingdom of Calm', 'مملكة السكينة', 'Royaume du Calme', 'Breathing, regulation and balance.', 'التنفس والتنظيم والتوازن.', 'Respiration, régulation et équilibre.'],
+   ['mastery', 'Kingdom of Mastery', 'مملكة الإتقان', 'Royaume de la Maîtrise', 'Integrated tests, self-assessment, goals and Live Master sessions.', 'الاختبارات المتكاملة والتقييم الذاتي والأهداف وجلسات المعلّم الحي.', 'Tests intégrés, auto-évaluation, objectifs et séances avec le Maître.']].forEach(([id, e, a, f, de, da, df]) => { k(`bk_${id}`, e, a, f); k(`bkd_${id}`, de, da, df); });
+  k(`bn_intro`, `The Brain is a learning model that lives on your phone. It has seven kingdoms, one per area of your training, and each kingdom is a small neural network that learns from every session you finish.`, `الدماغ نموذج متعلّم يعيش في هاتفك. له سبع ممالك، واحدة لكل مجال من تدريبك، وكل مملكة شبكة عصبية صغيرة تتعلم من كل جلسة تنهيها.`, `Le Cerveau est un modèle qui apprend sur votre téléphone. Il a sept royaumes, un par domaine d'entraînement ; chacun est un petit réseau neuronal qui apprend de chaque séance terminée.`);
+  k(`bn_learned`, `Learned from {0} sessions. Tap a kingdom.`, `تعلّم من {0} جلسة. اضغط على مملكة.`, `Appris de {0} séances. Touchez un royaume.`);
+  k(`bn_sessions`, `Sessions learned`, `الجلسات المتعلَّمة`, `Séances apprises`);
+  k(`bn_avg`, `Recent average`, `المتوسط الأخير`, `Moyenne récente`);
+  k(`bn_trend`, `Learning trend`, `اتجاه التعلم`, `Tendance`);
+  k(`bn_next`, `Forecast for your next session`, `توقع جلستك القادمة`, `Prévision de votre prochaine séance`);
+  k(`bn_need`, `needs {0} more session(s)`, `يحتاج {0} جلسة إضافية`, `encore {0} séance(s)`);
+  k(`bn_error`, `Forecast error (points)`, `خطأ التوقع (نقاط)`, `Erreur de prévision (points)`);
+  k(`bn_last`, `Last forecast`, `آخر توقع`, `Dernière prévision`);
+  k(`bn_last_v`, `predicted {0}, you scored {1}`, `توقع {0} وحققت {1}`, `prévu {0}, obtenu {1}`);
+  k(`bn_curve`, `Forecast error per session (falling = the brain is learning you)`, `خطأ التوقع لكل جلسة (الانخفاض = الدماغ يتعلّمك)`, `Erreur par séance (en baisse = le cerveau vous apprend)`);
+  k(`bn_diff`, `Best difficulty for you`, `أنسب صعوبة لك`, `Meilleure difficulté pour vous`);
+  k(`bn_diff_v`, `Forecast score at each difficulty. Level {0} keeps you near 75 %: hard but winnable.`, `الدرجة المتوقعة لكل صعوبة. المستوى {0} يبقيك قرب 75٪: صعب لكن ممكن.`, `Score prévu par difficulté. Le niveau {0} vous garde près de 75 % : difficile mais gagnable.`);
+  k(`bn_hour`, `Your best training hour`, `أفضل ساعة تدريب لك`, `Votre meilleure heure`);
+  k(`bn_hour_v`, `{0} (forecast {1})`, `{0} (التوقع {1})`, `{0} (prévision {1})`);
+  k(`bn_hour_need`, `Needs 12+ sessions at 3 different hours.`, `يحتاج 12 جلسة فأكثر في 3 ساعات مختلفة.`, `Nécessite 12+ séances à 3 heures différentes.`);
+  k(`bn_train`, `Train {0}`, `درّب {0}`, `Entraîner {0}`);
+  k(`bn_plan`, `What the Brain says to train next`, `ما ينصح الدماغ بتدريبه تاليًا`, `Ce que le Cerveau conseille ensuite`);
+  k(`bp_need`, `your weakest area (average {0})`, `أضعف مجالاتك (المتوسط {0})`, `votre point faible (moyenne {0})`);
+  k(`bp_decay`, `not practised for {1} day(s); skills fade`, `لم تتدرب منذ {1} يوم؛ المهارات تضعف`, `pas pratiqué depuis {1} jour(s) ; les compétences s'estompent`);
+  k(`bp_gain`, `you are improving fastest here`, `أنت تتحسن هنا أسرع`, `vous progressez le plus vite ici`);
+  k(`bp_explore`, `not enough data yet; the Brain wants to learn this kingdom`, `البيانات غير كافية بعد؛ الدماغ يريد تعلّم هذه المملكة`, `pas encore assez de données ; le Cerveau veut apprendre ce royaume`);
+  k(`bn_plan_note`, `Ranking = 35 % need + 25 % time since practice + 20 % learning gain + 20 % uncertainty.`, `الترتيب = 35٪ حاجة + 25٪ الوقت منذ التدريب + 20٪ مكسب التعلم + 20٪ عدم اليقين.`, `Classement = 35 % besoin + 25 % temps depuis la pratique + 20 % progrès + 20 % incertitude.`);
+  k(`bn_control`, `Control`, `التحكم`, `Contrôle`);
+  k(`bn_ctl`, `Let the Brain choose my exercise difficulty`, `دع الدماغ يختار صعوبة تماريني`, `Laisser le Cerveau choisir la difficulté`);
+  k(`bn_ctl_note`, `Only in kingdoms with 8+ sessions; otherwise the standard rule applies. Each change is saved as a version you can roll back in the Evolution Engine.`, `فقط في الممالك التي لها 8 جلسات فأكثر؛ وإلا تُطبَّق القاعدة المعتادة. يُحفظ كل تغيير كإصدار يمكن التراجع عنه في محرّك التطور.`, `Seulement dans les royaumes avec 8+ séances ; sinon la règle standard s'applique. Chaque changement est une version réversible dans le Moteur d'évolution.`);
+  k(`bn_ctl_on`, `Brain controls difficulty`, `الدماغ يتحكم في الصعوبة`, `Le Cerveau contrôle la difficulté`);
+  k(`bn_ctl_off`, `Standard difficulty rule`, `قاعدة الصعوبة المعتادة`, `Règle de difficulté standard`);
+  k(`bn_rebuild`, `Retrain from my history`, `أعد التدريب من سجلي`, `Réentraîner depuis mon historique`);
+  k(`bn_rebuilt`, `Retrained on {0} sessions.`, `أُعيد التدريب على {0} جلسة.`, `Réentraîné sur {0} séances.`);
+  k(`bn_reset`, `Reset brain`, `إعادة ضبط الدماغ`, `Réinitialiser le cerveau`);
+  k(`bn_reset_q`, `Erase everything the Brain has learned? Your training history is kept.`, `مسح كل ما تعلّمه الدماغ؟ يبقى سجل تدريبك.`, `Effacer tout ce que le Cerveau a appris ? Votre historique est conservé.`);
+  k(`bn_how`, `How it learns`, `كيف يتعلم`, `Comment il apprend`);
+  k(`bn_how_1`, `Before each session, the kingdom's network forecasts your score from the difficulty, the hour, the days since you last practised, your recent scores and the exercise type. After the session it compares the forecast with your real score and adjusts its weights by gradient descent, replaying up to 120 past sessions so it does not forget.`, `قبل كل جلسة تتوقع شبكة المملكة درجتك من الصعوبة والساعة والأيام منذ آخر تدريب ودرجاتك الأخيرة ونوع التمرين. بعد الجلسة تقارن التوقع بدرجتك الحقيقية وتعدّل أوزانها بالانحدار التدريجي، مع إعادة حتى 120 جلسة سابقة كي لا تنسى.`, `Avant chaque séance, le réseau du royaume prévoit votre score d'après la difficulté, l'heure, les jours depuis la dernière pratique, vos scores récents et le type d'exercice. Ensuite il compare avec votre score réel et ajuste ses poids par descente de gradient, en rejouant jusqu'à 120 séances passées.`);
+  k(`bn_how_2`, `The forecast error shown is measured honestly: each forecast is made before the network sees that session. Everything stays on this phone, and the vault encrypts it if enabled.`, `خطأ التوقع المعروض مقيس بأمانة: كل توقع يُصنع قبل أن ترى الشبكة تلك الجلسة. كل شيء يبقى في هذا الهاتف، والخزنة تشفّره إن فعّلتها.`, `L'erreur affichée est mesurée honnêtement : chaque prévision est faite avant que le réseau voie la séance. Tout reste sur ce téléphone, chiffré par le coffre s'il est activé.`);
+  k(`bn_limits`, `This is a small personal model (8 neurons per kingdom), not a large language model. It learns patterns in your training scores only. Forecasts are estimates, not judgements about you.`, `هذا نموذج شخصي صغير (8 خلايا عصبية لكل مملكة) وليس نموذجًا لغويًا كبيرًا. يتعلم أنماط درجات تدريبك فقط. التوقعات تقديرات وليست أحكامًا عليك.`, `C'est un petit modèle personnel (8 neurones par royaume), pas un grand modèle de langage. Il n'apprend que les régularités de vos scores. Les prévisions sont des estimations, pas des jugements.`);
+  k(`bn_said`, `I forecast {0}, you scored {1}. The {2} is learning you.`, `توقعت {0} وحققت {1}. {2} تتعلّمك.`, `J'avais prévu {0}, vous avez fait {1}. Le {2} vous apprend.`);
+  k(`bn_tile`, `The Brain advises`, `نصيحة الدماغ`, `Le Cerveau conseille`);
+  k(`prop_brainDifficulty`, `Let the learning Brain set difficulty`, `دع الدماغ المتعلّم يحدد الصعوبة`, `Laisser le Cerveau fixer la difficulté`);
+  k(`propd_brainDifficulty`, `The Brain has 8+ sessions in at least one kingdom. It would choose the difficulty forecast to give you about 75 % success.`, `لدى الدماغ 8 جلسات فأكثر في مملكة واحدة على الأقل. سيختار الصعوبة المتوقعة لتمنحك نحو 75٪ نجاح.`, `Le Cerveau a 8+ séances dans au moins un royaume. Il choisirait la difficulté prévue pour environ 75 % de réussite.`);
+
+  /* Seven Kingdoms */
+  [['sun', 'Sun Throne', 'عرش الشمس', 'Trône du Soleil'], ['dunes', 'Dune Realm', 'مملكة الكثبان', 'Royaume des Dunes'], ['iron', 'Iron Coast', 'الساحل الحديدي', 'Côte de Fer'], ['oasis', 'Golden Oasis', 'الواحة الذهبية', "Oasis d'Or"], ['peaks', 'Stone Peaks', 'القمم الحجرية', 'Pics de Pierre'], ['river', 'Silver River', 'النهر الفضي', "Rivière d'Argent"], ['forest', 'Night Forest', 'غابة الليل', 'Forêt de la Nuit']].forEach(([id, e, a, f]) => k(`kg_${id}`, e, a, f));
+  k(`kg_intro`, `Seven kingdoms, twenty-one lands. You rule one. Six AI rulers share one mind that learns from every move of every game, and it remembers whether you honour your alliances.`, `سبع ممالك وإحدى وعشرون أرضًا. أنت تحكم واحدة. ستة حكّام آليين يتشاركون عقلًا واحدًا يتعلم من كل حركة في كل لعبة، ويتذكر إن كنت تفي بتحالفاتك.`, `Sept royaumes, vingt et une terres. Vous en gouvernez un. Six souverains IA partagent un esprit qui apprend de chaque coup de chaque partie, et se souvient si vous tenez vos alliances.`);
+  k(`kg_rules`, `Win by holding 11 lands or being the last kingdom standing. Each turn you have a few actions: raise troops, fortify, move, attack a neighbouring land, or propose an alliance. Lands earn gold every turn. The game ends after 40 turns.`, `تفوز بالسيطرة على 11 أرضًا أو بأن تبقى المملكة الأخيرة. لديك كل دور عدة أفعال: جمع الجنود، التحصين، النقل، مهاجمة أرض مجاورة، أو عرض تحالف. الأراضي تدرّ ذهبًا كل دور. تنتهي اللعبة بعد 40 دورًا.`, `Gagnez en tenant 11 terres ou en restant le dernier royaume. À chaque tour : lever des troupes, fortifier, déplacer, attaquer une terre voisine ou proposer une alliance. Les terres rapportent de l'or. Fin après 40 tours.`);
+  k(`kg_choose`, `Choose your kingdom`, `اختر مملكتك`, `Choisissez votre royaume`);
+  k(`kg_center`, `The Sun Throne in the centre is always ruled by the AI: it borders everyone.`, `عرش الشمس في الوسط يحكمه الذكاء الاصطناعي دائمًا: يجاور الجميع.`, `Le Trône du Soleil au centre est toujours tenu par l'IA : il borde tout le monde.`);
+  k(`kg_level`, `Difficulty`, `الصعوبة`, `Difficulté`);
+  k(`kgl_novice`, `Novice (3 actions, AI uses its starting rules)`, `مبتدئ (3 أفعال، والذكاء يستخدم قواعده الأولى)`, `Novice (3 actions, IA aux règles de départ)`);
+  k(`kgl_adept`, `Adept (3 actions, AI uses what it learned)`, `متمكّن (3 أفعال، والذكاء يستخدم ما تعلّمه)`, `Adepte (3 actions, IA avec son apprentissage)`);
+  k(`kgl_master`, `Master (2 actions, AI plays its best)`, `معلّم (فعلان، والذكاء يلعب بأفضل ما لديه)`, `Maître (2 actions, IA à son meilleur)`);
+  k(`kg_level_note`, `In every level the AI keeps learning from your games, so it adapts to how you play.`, `في كل المستويات يواصل الذكاء التعلم من ألعابك فيتكيف مع أسلوبك.`, `À chaque niveau, l'IA continue d'apprendre de vos parties et s'adapte à votre jeu.`);
+  k(`kg_found`, `Found your kingdom`, `أسّس مملكتك`, `Fonder votre royaume`);
+  k(`kg_training`, `The AI rulers are training (400 practice games)…`, `الحكّام الآليون يتدربون (400 لعبة تدريبية)…`, `Les souverains IA s'entraînent (400 parties)…`);
+  k(`kg_history`, `Your reigns`, `فترات حكمك`, `Vos règnes`);
+  k(`kg_won`, `victory`, `نصر`, `victoire`);
+  k(`kg_lost_s`, `defeat`, `هزيمة`, `défaite`);
+  k(`kg_mind`, `The rulers' mind`, `عقل الحكّام`, `L'esprit des souverains`);
+  k(`kg_trained`, `Trained on`, `تدرّب على`, `Entraîné sur`);
+  k(`kg_trained_v`, `{0} practice games + {1} games with you`, `{0} لعبة تدريبية + {1} لعبة معك`, `{0} parties d'entraînement + {1} avec vous`);
+  k(`kg_record`, `Record against you`, `السجل ضدك`, `Bilan contre vous`);
+  k(`kg_record_v`, `you won {0} · AI won {1}`, `فزت {0} · فاز الذكاء {1}`, `vous {0} · IA {1}`);
+  k(`kg_more`, `values it more than at the start`, `يقدّره أكثر من البداية`, `l'apprécie plus qu'au départ`);
+  k(`kg_less`, `values it less than at the start`, `يقدّره أقل من البداية`, `l'apprécie moins qu'au départ`);
+  k(`kg_mind_note`, `Reinforcement learning (linear Q-learning): after every move the rulers compare what they expected with what happened and adjust 12 weights. Trust in you is remembered between games.`, `تعلّم معزّز (Q-learning خطي): بعد كل حركة يقارن الحكّام ما توقعوه بما حدث ويعدّلون 12 وزنًا. الثقة بك تُتذكَّر بين الألعاب.`, `Apprentissage par renforcement (Q-learning linéaire) : après chaque coup, les souverains comparent l'attendu et le réel et ajustent 12 poids. La confiance en vous persiste entre les parties.`);
+  [['w_attack', 'Attacking', 'الهجوم', 'Attaquer'], ['w_recruit', 'Raising troops', 'جمع الجنود', 'Lever des troupes'], ['w_fortify', 'Fortifying', 'التحصين', 'Fortifier'], ['w_move', 'Moving troops to the front', 'نقل الجنود إلى الجبهة', 'Déplacer vers le front'], ['w_pass', 'Waiting', 'الانتظار', 'Attendre'], ['w_odds', 'Attacking with superior numbers', 'الهجوم بتفوق عددي', 'Attaquer en surnombre'], ['w_player', 'Attacking you when you grow strong', 'مهاجمتك حين تقوى', 'Vous attaquer quand vous grandissez'], ['w_forts', 'Attacking fortified lands', 'مهاجمة الأراضي المحصّنة', 'Attaquer des terres fortifiées'], ['w_gold', 'Acting when rich', 'التصرف حين الثراء', 'Agir quand il est riche'], ['w_threat', 'Defending threatened lands', 'الدفاع عن الأراضي المهدَّدة', 'Défendre les terres menacées'], ['w_size', 'Its own size', 'حجمه الخاص', 'Sa propre taille'], ['w_leader', 'Attacking the largest kingdom', 'مهاجمة المملكة الأكبر', 'Attaquer le plus grand royaume']].forEach(([id, e, a, f]) => k(id, e, a, f));
+  k(`kg_turn`, `Turn {0}/{1}`, `الدور {0}/{1}`, `Tour {0}/{1}`);
+  k(`kg_ap`, `Actions left`, `الأفعال المتبقية`, `Actions restantes`);
+  k(`kg_held`, `Lands {0}/{1}`, `الأراضي {0}/{1}`, `Terres {0}/{1}`);
+  k(`kg_hint`, `Tap one of your lands (white ring) to select it. Then tap a neighbour: red = attack, green = move troops.`, `اضغط على إحدى أراضيك (الحلقة البيضاء) لتحديدها، ثم اضغط على جار: الأحمر = هجوم، الأخضر = نقل جنود.`, `Touchez une de vos terres (anneau blanc) pour la choisir, puis un voisin : rouge = attaque, vert = déplacement.`);
+  k(`kg_sel`, `Selected: {0} · {1} troops · fort {2}`, `المحدد: {0} · {1} جندي · حصن {2}`, `Sélection : {0} · {1} troupes · fort {2}`);
+  k(`kg_recruit`, `Raise {0} troops ({1} gold)`, `اجمع {0} جنود ({1} ذهب)`, `Lever {0} troupes ({1} or)`);
+  k(`kg_fortify`, `Fortify ({0} gold)`, `حصّن ({0} ذهب)`, `Fortifier ({0} or)`);
+  k(`kg_advice`, `Advisor`, `المستشار`, `Conseiller`);
+  k(`kg_end`, `End turn`, `أنهِ الدور`, `Fin du tour`);
+  k(`kg_tap_own`, `Select one of your own lands first.`, `حدّد إحدى أراضيك أولًا.`, `Choisissez d'abord une de vos terres.`);
+  k(`kg_no_troops`, `Not enough troops: keep at least one at home.`, `جنود غير كافين: أبقِ واحدًا على الأقل.`, `Pas assez de troupes : gardez-en au moins une.`);
+  k(`kg_bad`, `That action is not possible now.`, `هذا الفعل غير ممكن الآن.`, `Action impossible pour l'instant.`);
+  k(`kg_attack_q`, `Attack with {0} troops? {1} holds {2} troops, fort {3}. Estimated chance of victory: {4} %.`, `الهجوم بـ{0} جندي؟ {1} فيها {2} جندي وحصن {3}. فرصة النصر التقديرية: {4}٪.`, `Attaquer avec {0} troupes ? {1} compte {2} troupes, fort {3}. Chance estimée : {4} %.`);
+  k(`kg_betray_q`, `{0} is your ally. Attacking breaks the alliance, and every ruler will trust you less in future games.`, `{0} حليفك. الهجوم يكسر التحالف، وسيثق بك كل الحكّام أقل في الألعاب القادمة.`, `{0} est votre allié. Attaquer rompt l'alliance et tous les souverains vous feront moins confiance à l'avenir.`);
+  k(`adv_pass`, `Advisor: save your gold and end the turn.`, `المستشار: احفظ ذهبك وأنهِ الدور.`, `Conseiller : gardez votre or et finissez le tour.`);
+  k(`adv_attack`, `Advisor: attack {0} from {1}; you have the numbers.`, `المستشار: هاجم {0} من {1}؛ لديك التفوق العددي.`, `Conseiller : attaquez {0} depuis {1} ; vous avez le nombre.`);
+  k(`adv_recruit`, `Advisor: raise troops in {0}; it is under threat.`, `المستشار: اجمع جنودًا في {0}؛ إنها مهدَّدة.`, `Conseiller : levez des troupes à {0} ; elle est menacée.`);
+  k(`adv_fortify`, `Advisor: fortify {0}.`, `المستشار: حصّن {0}.`, `Conseiller : fortifiez {0}.`);
+  k(`adv_move`, `Advisor: move troops from {1} to {0} at the front.`, `المستشار: انقل الجنود من {1} إلى {0} على الجبهة.`, `Conseiller : déplacez des troupes de {1} vers {0} au front.`);
+  k(`kg_diplomacy`, `Diplomacy and rivals`, `الدبلوماسية والخصوم`, `Diplomatie et rivaux`);
+  k(`kg_trust`, `trust`, `الثقة`, `confiance`);
+  k(`kg_fallen`, `fallen`, `سقطت`, `tombé`);
+  k(`kg_ally_until`, `ally until turn {0}`, `حليف حتى الدور {0}`, `allié jusqu'au tour {0}`);
+  k(`kg_propose`, `Propose alliance`, `اعرض تحالفًا`, `Proposer une alliance`);
+  k(`kg_yes`, `{0} accepts an 8-turn alliance.`, `{0} تقبل تحالفًا لثمانية أدوار.`, `{0} accepte une alliance de 8 tours.`);
+  k(`kg_no`, `{0} refuses.`, `{0} ترفض.`, `{0} refuse.`);
+  k(`kg_dip_note`, `Allies never attack you. Keeping an alliance to the end raises trust; breaking it lowers trust with everyone, and the AI remembers.`, `الحلفاء لا يهاجمونك. الوفاء بالتحالف حتى نهايته يرفع الثقة، وكسره يخفضها لدى الجميع، والذكاء يتذكر.`, `Les alliés ne vous attaquent jamais. Tenir une alliance jusqu'au bout augmente la confiance ; la rompre la baisse chez tous, et l'IA s'en souvient.`);
+  k(`kg_chronicle`, `Chronicle`, `السجلّ`, `Chronique`);
+  k(`kg_t`, `T{0}:`, `د{0}:`, `T{0} :`);
+  k(`lg_recruit`, `{0} raised troops in {1}.`, `{0} جمعت جنودًا في {1}.`, `{0} lève des troupes à {1}.`);
+  k(`lg_fortify`, `{0} fortified {1}.`, `{0} حصّنت {1}.`, `{0} fortifie {1}.`);
+  k(`lg_move`, `{0} moved {1} troops from {2} to {3}.`, `{0} نقلت {1} جنود من {2} إلى {3}.`, `{0} déplace {1} troupes de {2} à {3}.`);
+  k(`lg_conquer`, `{0} conquered {1} from {2}.`, `{0} فتحت {1} من {2}.`, `{0} conquiert {1} sur {2}.`);
+  k(`lg_fall`, `{0} has fallen to {1}.`, `سقطت {0} أمام {1}.`, `{0} est tombé face à {1}.`);
+  k(`lg_repelled`, `{0} repelled {1} at {2}.`, `{0} صدّت {1} عند {2}.`, `{0} repousse {1} à {2}.`);
+  k(`lg_betray`, `{0} betrayed its alliance with {1}.`, `{0} خانت تحالفها مع {1}.`, `{0} trahit son alliance avec {1}.`);
+  k(`lg_ally_yes`, `{0} agreed to an alliance.`, `{0} وافقت على التحالف.`, `{0} accepte l'alliance.`);
+  k(`lg_ally_no`, `{0} refused an alliance.`, `{0} رفضت التحالف.`, `{0} refuse l'alliance.`);
+  k(`lg_ally_end`, `The alliance with {0} ended in honour.`, `انتهى التحالف مع {0} بشرف.`, `L'alliance avec {0} s'achève dans l'honneur.`);
+  k(`lg_won`, `{0} rules the realm.`, `{0} تحكم المملكة.`, `{0} règne sur le royaume.`);
+  k(`lg_lost`, `{0} has been conquered.`, `غُزيت {0}.`, `{0} a été conquis.`);
+  k(`lg_time`, `Time is up. {0} finishes in place {1}.`, `انتهى الوقت. {0} في المركز {1}.`, `Temps écoulé. {0} termine à la place {1}.`);
+  k(`kg_victory`, `Victory`, `النصر`, `Victoire`);
+  k(`kg_defeat`, `Defeat`, `الهزيمة`, `Défaite`);
+  k(`kg_timeup`, `The 40 turns are over`, `انتهت الأدوار الأربعون`, `Les 40 tours sont écoulés`);
+  k(`kg_result`, `You held {0} lands and finished in place {1} of 7.`, `سيطرت على {0} أراضٍ وأنهيت في المركز {1} من 7.`, `Vous teniez {0} terres et finissez {1}e sur 7.`);
+  k(`kg_score_note`, `Score = 70 × lands held / 11, + 30 for a win. Saved to your Kingdom of Strategy; the Brain learns from it.`, `الدرجة = 70 × الأراضي / 11، + 30 للفوز. تُحفظ في مملكة الاستراتيجية ويتعلم منها الدماغ.`, `Score = 70 × terres / 11, + 30 pour une victoire. Enregistré dans le Royaume de la Stratégie ; le Cerveau en apprend.`);
+  k(`kg_again`, `New reign`, `حكم جديد`, `Nouveau règne`);
+  k(`kg_abandon`, `Abandon this reign`, `تخلَّ عن هذا الحكم`, `Abandonner ce règne`);
+  k(`kg_abandon_q`, `Abandon the game? It counts as a defeat.`, `التخلي عن اللعبة؟ تُحسب هزيمة.`, `Abandonner ? Cela compte comme une défaite.`);
+  k(`kg_tile`, `Rule a kingdom against six learning AI rulers.`, `احكم مملكة أمام ستة حكّام آليين يتعلمون.`, `Gouvernez un royaume face à six souverains IA qui apprennent.`);
+  k(`kg_tile_on`, `Your reign continues: turn {0}.`, `حكمك مستمر: الدور {0}.`, `Votre règne continue : tour {0}.`);
+  k(`kg_play`, `Play Seven Kingdoms`, `العب الممالك السبع`, `Jouer aux Sept Royaumes`);
+  k(`tip_brain`, `Tap a kingdom of the mind to see what the Brain has learned about you.`, `اضغط على مملكة من ممالك العقل لترى ما تعلّمه الدماغ عنك.`, `Touchez un royaume de l'esprit pour voir ce que le Cerveau a appris sur vous.`);
+  k(`tip_kingdoms`, `Strike where you outnumber them, fortify where you are threatened, and keep your word: the rulers remember.`, `اضرب حيث تتفوق عددًا، وحصّن حيث تُهدَّد، وأوفِ بوعدك: الحكّام يتذكرون.`, `Frappez là où vous êtes en surnombre, fortifiez là où vous êtes menacé, et tenez parole : les souverains se souviennent.`);
+
 })();

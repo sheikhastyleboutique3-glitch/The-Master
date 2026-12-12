@@ -138,3 +138,35 @@ body.locked .bnav,body.locked .drawer,body.locked .langs{display:none}
 .lt-captions{width:100%;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
 .lt-cam{width:132px;height:99px;object-fit:cover;border-radius:12px;border:1px solid var(--gold);transform:scaleX(-1)}
 .lt-stage .row:last-child{width:100%}
+/* --- v1.3: brain + seven kingdoms --- */
+.brainmap{width:min(92vw,420px);height:auto}
+.bm-core{fill:radial-gradient(#fff,#000);fill:#2a2312;stroke:var(--gold);stroke-width:2;animation:glow 3s ease-in-out infinite}
+.bm-core-t{fill:var(--gold);font:700 12px Georgia,serif}
+.bm-link{stroke:var(--gold)}
+.bm-node circle{fill:var(--gold);stroke:var(--bronze);stroke-width:1.2;cursor:pointer;transition:transform .2s}
+.bm-node.on circle{stroke:#f2ead8;stroke-width:2.4}
+.bm-ic{fill:#14110a;font-size:10px;pointer-events:none}
+.bm-lb{fill:var(--ivory);font-size:7px;pointer-events:none}
+.bm-bars{width:100%;max-width:240px;height:auto}.bm-bars rect{fill:var(--bronze)}.bm-bars rect.on{fill:var(--gold)}.bm-bars text{fill:var(--muted);font-size:6px}
+.bm-target{stroke:var(--good);stroke-dasharray:3 2;stroke-width:.8}
+.bm-spark{width:100%;max-width:240px;height:auto;background:#0d0c09;border-radius:8px}
+.kg-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:8px 10px;border:1px solid var(--bronze);border-radius:12px;background:var(--panel2);font-weight:600}
+.kg-wrap{margin-block:10px;background:radial-gradient(circle at 50% 50%,#1c170d,#0b0a07 70%);border:1px solid #2c2515;border-radius:var(--r)}
+.kg-map{width:100%;height:auto;display:block;touch-action:manipulation}
+.kg-road{stroke:#5a4a2a;stroke-width:.7}.kg-road.on{stroke:var(--gold);stroke-width:1.1}
+.kg-reg{cursor:pointer}.kg-reg circle:first-child{stroke:#0b0a07;stroke-width:.8}
+.kg-reg.mine circle:first-child{stroke:#f2ead8;stroke-width:1.1}
+.kg-reg.sel circle:first-child{stroke:#fff;stroke-width:1.8}
+.kg-reg.tgt-atk circle:first-child{stroke:#e0453a;stroke-width:1.4;stroke-dasharray:1.5 1}
+.kg-reg.tgt-move circle:first-child{stroke:var(--good);stroke-width:1.4;stroke-dasharray:1.5 1}
+.kg-reg.changed circle:first-child{animation:pulse 1.2s 3}
+.kg-n{font:700 3.6px system-ui;fill:#0b0a07;pointer-events:none}
+.kg-fort{font-size:2.6px;fill:#f2ead8;pointer-events:none}
+.kg-ally{fill:none;stroke:var(--good);stroke-width:.6;stroke-dasharray:1 1}
+.kg-label{font:600 3px Georgia,"Noto Naskh Arabic",serif;fill:var(--muted);pointer-events:none}.kg-label.me{fill:var(--gold)}
+.kg-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kg-chip{display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 10px;border-radius:12px;border:1px solid #2c2515;background:var(--panel2);color:var(--ivory);font:inherit}
+.kg-chip i{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}.kg-chip.on{border-color:var(--gold);box-shadow:0 0 10px rgba(201,162,75,.4)}
+.kg-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.kv.dead{opacity:.45}
+.kg-log div{padding:3px 0;border-block-end:1px dashed #2a2418}.kg-log .mine{color:var(--gold)}

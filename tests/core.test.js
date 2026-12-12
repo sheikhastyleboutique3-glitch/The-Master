@@ -89,6 +89,50 @@ const I = win.I18N, D = win.BGDATA;
     const V = w2.BGVOICE; for (const sk of D.SKILLS) { assert.ok(V.TF[sk] && V.TF[sk].length >= 2, sk); for (const [st, tr, ex] of V.TF[sk]) { assert.equal(typeof tr, 'boolean'); for (const lg of ['ar', 'en', 'fr']) { assert.ok(st[lg] && ex[lg], sk + lg); } } }
     for (const it of V.TALK) for (const lg of ['ar', 'en', 'fr']) assert.ok(it[lg]);
   });
+  await T('brain: forecasts improve as it learns a simulated learner (honest out-of-sample error)', () => {
+    const Bn = require('../js/brain.js'), r = Bn.rng(42), b = Bn.create(3), H = [], errs = []; let day = Date.UTC(2026, 0, 1);
+    for (let i = 0; i < 160; i++) { const diff = 1 + Math.floor(r() * 5), hour = [9, 13, 21, 17][Math.floor(r() * 4)]; day += 864e5; const e = { ts: day + hour * 36e5, skill: 'memory', score: Math.max(0, Math.min(100, Math.round(96 - 13 * diff - (hour === 21 ? 18 : hour === 9 ? -6 : 0) + (r() - 0.5) * 10))), diff }; const o = Bn.learn(b, e, H); H.push(e); if (o.predicted != null) errs.push(Math.abs(o.predicted - e.score)); }
+    const m = (a) => a.reduce((x, y) => x + y, 0) / a.length, early = m(errs.slice(0, 20)), late = m(errs.slice(-20));
+    assert.ok(late < early * 0.6 && late < 6, 'error ' + early + ' -> ' + late);
+    const ins = Bn.insights(b, H).find((x) => x.kingdom === 'memory'); const p = ins.diff.preds; for (let i = 1; i < 5; i++) assert.ok(p[i] < p[i - 1], 'forecast falls with difficulty ' + p);
+    assert.ok(Math.abs(p[ins.diff.diff - 1] - 75) <= Math.min(...p.map((x) => Math.abs(x - 75))) + 0.01);
+    const ctx = { diff: 3, daysSince: 1, recent: 60, today: 0, count: 60, subIdx: 0, lesson: false }; assert.equal(Bn.bestHour(b, 'memory', ctx).hour, 9);
+    assert.ok(Bn.predict(b, 'memory', Object.assign({}, ctx, { hour: 21 })) < Bn.predict(b, 'memory', Object.assign({}, ctx, { hour: 13 })));
+    assert.ok(JSON.stringify(b).length < 60000);
+  });
+  await T('brain: plan explores unknown kingdoms, rebuild reproduces learning, untouched kingdoms stay neutral', () => {
+    const Bn = require('../js/brain.js'), H = []; for (let i = 0; i < 12; i++) H.push({ ts: Date.UTC(2026, 0, 1 + i, 9), skill: 'attention', score: 40 + i, diff: 2 });
+    const b = Bn.rebuild(H, 7); assert.equal(b.k.mind.n, 12); assert.equal(b.samples, 12); assert.equal(b.k.voice.n, 0);
+    const pl = Bn.plan(b, H, Date.UTC(2026, 0, 13, 9)); assert.notEqual(pl[0].kingdom, 'mind'); assert.equal(pl.find((x) => x.kingdom === 'voice').reason, 'explore');
+    assert.deepEqual(Bn.rebuild(H, 7), b);
+  });
+  await T('seven kingdoms: connected map, every outer kingdom borders the centre and both neighbours', () => {
+    const Kg = require('../js/kingdoms.js'), nb = Kg.MAP.nb, seen = new Set([0]), st = [0]; while (st.length) { const x = st.pop(); for (const y of nb[x]) if (!seen.has(y)) { seen.add(y); st.push(y); } }
+    assert.equal(seen.size, 21); for (const [a, ns] of nb.entries()) for (const b of ns) assert.ok(nb[b].includes(a));
+    for (let k = 1; k <= 6; k++) { const s2 = new Set(); for (let j = 0; j < 3; j++) for (const y of nb[k * 3 + j]) s2.add(Math.floor(y / 3)); assert.ok(s2.has(0) && s2.has(k === 1 ? 6 : k - 1) && s2.has(k === 6 ? 1 : k + 1), 'kingdom ' + k); }
+  });
+  await T('seven kingdoms: rules — conquest, elimination, alliances, betrayal memory, invariants over full games', () => {
+    const Kg = require('../js/kingdoms.js'), L = Kg.newLearner(), G = Kg.newGame(123, 1, 'adept');
+    const from = 3, to = Kg.MAP.nb[from].find((n) => G.regions[n].k !== 1); G.regions[from].troops = 60; G.regions[to].troops = 1; G.regions[to].fort = 0; const dk = G.regions[to].k;
+    assert.ok(Kg.playerAct(G, { t: 'attack', from, to }, L).ok); assert.equal(G.regions[to].k, 1); assert.equal(G.ap, 2);
+    assert.equal(Kg.playerAct(G, { t: 'attack', from: to, to: to }, L).ok, false);
+    G.kingdoms[2].allyUntil = G.turn + 5; assert.ok(Kg.allied(G, 1, 2) && Kg.allied(G, 2, 1));
+    assert.ok(Kg.legal(G, 2).every((a) => a.t !== 'attack' || G.regions[a.to].k !== 1), 'allies never attack the player');
+    const ally = G.regions.find((r) => r.k === 2 && Kg.MAP.nb[r.id].some((n) => G.regions[n].k === 1)); const myAdj = Kg.MAP.nb[ally.id].find((n) => G.regions[n].k === 1); G.regions[myAdj].troops = 30;
+    const before = L.trust.iron; Kg.playerAct(G, { t: 'attack', from: myAdj, to: ally.id }, L); assert.ok(L.trust.iron < before && G.kingdoms[2].allyUntil === 0, 'betrayal remembered');
+    for (let g = 0; g < 25; g++) { const H = Kg.newGame(1000 + g, 1 + (g % 6), ['novice', 'adept', 'master'][g % 3]); while (!H.over) { for (let ap = 0; ap < H.apMax && !H.over; ap++) { const m = Kg.advise(H, H.player).a; if (m.t === 'pass') { H.ap = 0; break; } Kg.playerAct(H, m, L); } Kg.endTurn(H, L); }
+      assert.equal(H.regions.length, 21); assert.ok(H.regions.every((r) => r.troops >= 0 && r.fort >= 0 && r.fort <= 3)); assert.ok(H.kingdoms.every((k, i) => k.alive === Kg.regionsOf(H, i).length > 0 || !k.alive)); assert.ok(H.result && H.result.score >= 0 && H.result.score <= 100); assert.ok(H.turn <= H.maxTurn + 1); }
+    assert.ok(L.w.every((x) => Math.abs(x) <= 5) && L.games === 25 && L.updates > 0);
+    const a = Kg.newGame(77, 2, 'adept'), b = Kg.newGame(77, 2, 'adept'); Kg.endTurn(a, Kg.newLearner()); Kg.endTurn(b, Kg.newLearner()); assert.deepEqual(a, b, 'deterministic given the seed');
+  });
+  await T('seven kingdoms: reinforcement learning makes the AI rulers measurably stronger', () => {
+    const Kg = require('../js/kingdoms.js');
+    const evalAI = (L0, level) => { let wins = 0, reg = 0; for (let g = 0; g < 90; g++) { const L = JSON.parse(JSON.stringify(L0)), G = Kg.newGame(9000 + g * 7, 1 + (g % 6), level); while (!G.over) { for (let ap = 0; ap < G.apMax && !G.over; ap++) { const m = Kg.advise(G, G.player).a; if (m.t === 'pass') { G.ap = 0; break; } Kg.playerAct(G, m, null); } Kg.endTurn(G, L, { frozen: true }); } wins += G.result.won ? 1 : 0; reg += G.result.regions; } return { wins, reg }; };
+    const U = Kg.newLearner(), T2 = Kg.newLearner(); Kg.selfPlay(T2, 400, 1);
+    const u = evalAI(U, 'adept'), tr = evalAI(T2, 'adept');
+    assert.ok(tr.wins < u.wins && tr.reg < u.reg, 'opponent wins ' + u.wins + ' -> ' + tr.wins + ', lands ' + u.reg + ' -> ' + tr.reg);
+    const nov = evalAI(T2, 'novice'); assert.ok(nov.wins > 45, 'novice stays beatable: ' + nov.wins + '/90');
+  });
   await T('versioning', () => { assert.equal(BG.nextVersion('1.0.0'), '1.0.1'); assert.equal(BG.nextVersion('1.2.9'), '1.2.10'); });
   await T('vault encrypts and decrypts; wrong passphrase fails', async () => {
     const box = await BG.encryptString('sk-secret-123', 'correct horse'); assert.ok(!JSON.stringify(box).includes('secret'));
@@ -100,19 +144,22 @@ const I = win.I18N, D = win.BGDATA;
     for (const key of ke) { const ph = (s) => (s.match(/\{\d\}/g) || []).sort().join(); assert.equal(ph(I.ar[key]), ph(I.en[key]), key + ' ar'); assert.equal(ph(I.fr[key]), ph(I.en[key]), key + ' fr'); assert.ok(I.en[key].length && I.ar[key].length && I.fr[key].length, key); }
   });
   await T('i18n: every key referenced in code exists', () => {
-    const src = ['ui', 'exercises', 'labs', 'screens', 'vision', 'agents', 'companion', 'tutor'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
+    const src = ['ui', 'exercises', 'labs', 'screens', 'vision', 'agents', 'companion', 'tutor', 'realms'].map((f) => fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')).join('\n');
     const keys = new Set([...src.matchAll(/\bt\('([a-zA-Z0-9_]+)'(?!\s*\+)/g)].map((m) => m[1]));
     for (const m of src.matchAll(/'((?:pp|hwl)_\d)'/g)) keys.add(m[1]);
     const dyn = {
-      s_: ['welcome', 'command', 'tutor', 'chat', 'lock', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      s_: ['welcome', 'command', 'tutor', 'chat', 'brain', 'kingdoms', 'lock', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
       ex_: Object.keys(D.SKILL_OF).concat(['balance']), sk_: D.SKILLS, lv_: [1, 2, 3, 4], col_: D.COLORS.map((c) => c.id), cls_: ['obs', 'int'], risk_: ['high', 'med', 'low'],
       vs_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], vp_: ['confidence', 'calm', 'instruct', 'story', 'negotiate', 'public'], shadow_: [1, 2, 3, 4, 5, 6], vc_mode_: ['web', 'native', 'ai', 'manual'],
       ag_: ['master', 'neuro', 'observer', 'voice', 'strategist', 'researcher', 'evolution'], tool_: ['actions', 'research', 'progress', 'system'], hk_ev_: ['result', 'report'], rm_: ['done', 'partial', 'todo'], lt_m_: ['lesson', 'conversation', 'drill', 'language'], lt_e_: ['gemini', 'openai', 'pipeline', 'offline'], lt_how_: ['gemini', 'openai', 'pipeline', 'offline'], lt_s_: ['idle', 'listening', 'speaking', 'thinking'], pk2_: ['chat', 'gemini-live', 'openai-realtime'], lt_confirm_: ['live', 'local'], lt_up_: ['offline', 'pipeline'],
-      tip_: ['generic', 'tutor', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
+      tip_: ['generic', 'tutor', 'brain', 'kingdoms', 'command', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'],
       mk_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'reco', 'note'],
       rec_: ['errors', 'slow', 'wrong_seq', 'stroop_err', 'pattern_err', 'timeout', 'nback_miss', 'nback_fa', 'late', 'early', 'missed', 'misread', 'jump', 'escalate', 'concede', 'overconf', 'underconf', 'pace', 'fillers', 'pauses', 'volume', 'pitchvar', 'pron', 'fidget', 'offcenter', 'headlow', 'sway', 'gazeaway', 'tilt', 'band_low', 'band_mid', 'band_high'],
       vcrit_: ['pace', 'fillers', 'pauses', 'volume', 'pitchvar'], chk_: ['patch', 'health', 'monotone', 'deterministic', 'speed', 'isolation'], pk_: ['flag', 'manual', 'research'], ps_: ['new', 'tested', 'applied', 'rejected', 'failed', 'noted'],
-      prop_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], propd_: ['adaptive2', 'strictFillers', 'spacedReview', 'landmarks', 'nativeasr', 'bugs'], rel_: ['scholarly', 'encyclopedic', 'community'],
+      prop_: ['adaptive2', 'strictFillers', 'spacedReview', 'brainDifficulty', 'landmarks', 'nativeasr', 'bugs'], propd_: ['adaptive2', 'strictFillers', 'spacedReview', 'brainDifficulty', 'landmarks', 'nativeasr', 'bugs'],
+      bk_: require('../js/brain.js').KINGDOMS, bkd_: require('../js/brain.js').KINGDOMS, bp_: ['need', 'decay', 'gain', 'explore'], kgl_: ['novice', 'adept', 'master'], kg_: require('../js/kingdoms.js').IDS,
+      w_: ['attack', 'recruit', 'fortify', 'move', 'pass', 'odds', 'player', 'forts', 'gold', 'threat', 'size', 'leader'], adv_: ['pass', 'attack', 'recruit', 'fortify', 'move'],
+      lg_: ['recruit', 'fortify', 'move', 'conquer', 'fall', 'repelled', 'betray', 'ally_yes', 'ally_no', 'ally_end', 'won', 'lost', 'time'], rel_: ['scholarly', 'encyclopedic', 'community'],
       role_: ['live', 'reasoning', 'coaching', 'vision', 'speech', 'research', 'summarization', 'code'], st_: ['ok', 'no', 'denied', 'ask', 'partial'],
       hw_: ['pressure', 'secure', 'cam_front', 'cam_rear', 'mic', 'acc', 'gyro', 'mag', 'light', 'motion', 'orient', 'prox', 'gps', 'face', 'sr', 'tts', 'vib', 'gl'], f_: ['cam', 'face', 'gaze', 'voice', 'transcribe', 'speak', 'balance', 'env', 'prox'],
     };

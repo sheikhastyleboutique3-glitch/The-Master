@@ -17,14 +17,14 @@ w.fetch = async (url) => { fetched.push(url);
   if (/wikipedia/.test(url)) return { ok: true, status: 200, json: async () => ({ query: { search: [{ title: 'Working memory', pageid: 1, snippet: 'a <span class="x">test</span>' }] } }) };
   if (/huggingface/.test(url)) return { ok: true, status: 200, json: async () => ([{ id: 'org/whisper-ar', downloads: 5, createdAt: '2020-01-01T00:00:00Z', pipeline_tag: 'asr' }]) };
   return { ok: false, status: 500, json: async () => ({}) }; };
-for (const f of ['i18n', 'core', 'data', 'ui', 'exercises', 'labs', 'vision', 'screens', 'agents', 'companion', 'voicedata', 'tutor']) w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'));
+for (const f of ['i18n', 'core', 'brain', 'kingdoms', 'data', 'ui', 'exercises', 'labs', 'vision', 'screens', 'agents', 'companion', 'voicedata', 'tutor', 'realms']) w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'));
 const A = w.A, BG = w.BG, D = w.BGDATA; let n = 0;
 const ok = (m) => { n++; console.log('ok  ', m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $$ = (s, el) => [...(el || w.document).querySelectorAll(s)];
 A.confirm = async () => true; A.ask = async () => 'correct horse battery';
 A.S.onboarded = true; A.S.name = 'Test';
-const SCREENS = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
+const SCREENS = ['welcome', 'command', 'tutor', 'chat', 'brain', 'kingdoms', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
 
 (async () => {
   A.buildShell();
@@ -38,7 +38,7 @@ const SCREENS = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'vo
   }
   assert.equal(A.S.errors.length, 0, 'runtime errors: ' + JSON.stringify(A.S.errors));
   assert.deepEqual([...(A.missing || [])], [], 'missing i18n keys at runtime');
-  ok('all 17 screens render in ar/en/fr with no errors and no missing translations');
+  ok('all 19 screens render in ar/en/fr with no errors and no missing translations');
   A.setLang('ar'); assert.equal(w.document.documentElement.dir, 'rtl'); A.setLang('en'); assert.equal(w.document.documentElement.dir, 'ltr'); A.setLang('fr'); assert.equal(w.document.documentElement.lang, 'fr'); A.setLang('en');
   ok('RTL/LTR switching');
 
@@ -329,6 +329,43 @@ const SCREENS = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'vo
   $$('button', nv).find((b) => b.textContent === 'Gemini Live').click(); const kindSel = $$('select', nv).find((x) => x.querySelector('option[value="gemini-live"]')); assert.equal(kindSel.value, 'gemini-live');
   ok('one-tap presets fill the Gemini Live / OpenAI Realtime setup');
   A.S.providers = []; A.S.roles = {};
+
+  // ===== v1.3 The Brain + Seven Kingdoms =====
+  A.S.lang = 'en'; A.buildShell(); A.S.history = []; A.S.brain = null; A.S.flags.brainDifficulty = false;
+  for (let i = 0; i < 12; i++) { A.S.history.push({ ts: Date.now() - (12 - i) * 864e5, ex: 'digitspan', skill: 'memory', lesson: null, score: 40 + i * 3, diff: 1 + (i % 5), mistakes: [] }); }
+  A.S.brain = null; const br = A.brain(); assert.equal(br.k.memory.n, 12); assert.equal(br.samples, 12); ok('brain warm-starts by learning from existing history');
+  A.record('digitspan', null, { score: 80, mistakes: [] }, 3); assert.equal(A.brain().k.memory.n, 13); assert.ok(A.brain().k.memory.lastPred && A.brain().k.memory.lastPred.actual === 80); ok('every finished session trains the brain; forecast made before learning is kept');
+  w.location.hash = '#brain'; A.render(); let bv = w.document.getElementById('view');
+  assert.ok(bv.querySelectorAll('.bm-node').length === 7 && bv.textContent.includes(A.t('bk_memory')) && bv.textContent.includes(A.t('bn_plan')));
+  $$('.bm-node', bv)[1].dispatchEvent(new w.Event('click')); bv = w.document.getElementById('view'); assert.ok(bv.textContent.includes(A.t('bn_diff')) && bv.querySelector('.bm-bars')); ok('brain screen: 7 kingdoms map, memory kingdom shows forecast, difficulty curve and plan');
+  const bv0 = A.version(), cb = $$('input[type=checkbox]', bv).find((x) => x.parentNode.textContent.includes(A.t('bn_ctl'))); cb.checked = true; cb.dispatchEvent(new w.Event('change'));
+  assert.equal(A.S.flags.brainDifficulty, true); assert.notEqual(A.version(), bv0); const bd = A.brainDiff('digitspan'); assert.ok(bd >= 1 && bd <= 5 && A.diffFor('digitspan', 0) === bd); assert.equal(A.brainDiff('voicelab'), null);
+  ok('brain-controlled difficulty: versioned (rollback-able), used only where it has 8+ sessions');
+  A.S.flags.brainDifficulty = false;
+  const gb = JSON.parse(await A.runAgentTool('get_brain', {})); assert.ok(gb.plan.length === 3 && gb.kingdoms.length === 7 && gb.kingdoms.find((k) => k.kingdom === 'memory').sessions === 13);
+  assert.ok(A.agentTools().some((x) => x.name === 'get_brain') && A.progressContext().includes('Learning brain')); ok('agents and the Live Master can read the brain (get_brain tool + context)');
+  A.S.flags.brainDifficulty = false; const made2 = A.selfAudit(); assert.ok(A.S.evo.proposals.some((p) => p.id === 'brainDifficulty')); ok('Evolution Engine proposes brain-controlled difficulty once the brain has enough data');
+
+  // Seven Kingdoms
+  A.S.realm = null; w.location.hash = '#kingdoms'; A.render(); let kv2 = w.document.getElementById('view');
+  assert.ok($$('.kg-chip', kv2).length === 6 && kv2.textContent.includes(A.t('kg_intro')));
+  $$('.kg-chip', kv2)[2].click(); kv2 = w.document.getElementById('view'); $$('button.gold', kv2).find((b) => b.textContent === A.t('kg_found')).click(); await sleep(2500);
+  kv2 = w.document.getElementById('view'); const S = A.S.realm; assert.ok(S && S.L && S.L.selfPlay === 400 && S.game && S.game.player === 3, 'game founded'); assert.equal($$('.kg-reg', kv2).length, 21);
+  ok('Seven Kingdoms: AI rulers pre-train on 400 games, map of 21 lands renders, player kingdom chosen');
+  const G = S.game, me = G.player, own = G.regions.find((r) => r.k === me && K2().MAP.nb[r.id].some((n) => G.regions[n].k !== me));
+  function K2() { return w.BGKINGDOMS; }
+  $$('.kg-reg', kv2)[own.id].dispatchEvent(new w.Event('click')); kv2 = w.document.getElementById('view'); assert.equal(A.S.ui.kgSel, own.id); assert.ok($$('.kg-reg.tgt-atk', kv2).length >= 1);
+  const gold0 = G.kingdoms[me].gold, tr0 = own.troops; $$('button', kv2).find((b) => b.textContent.startsWith(A.t('kg_recruit', 5, 10).slice(0, 5))).click();
+  assert.equal(G.regions[own.id].troops, tr0 + 5); assert.equal(G.kingdoms[me].gold, gold0 - 10); ok('select a land and raise troops (gold spent, troops added, action used)');
+  G.regions[own.id].troops = 40; const enemy = K2().MAP.nb[own.id].find((n) => G.regions[n].k !== me); G.regions[enemy].troops = 1; G.regions[enemy].fort = 0;
+  kv2 = w.document.getElementById('view'); $$('.kg-reg', kv2)[enemy].dispatchEvent(new w.Event('click')); await sleep(20);
+  assert.equal(G.regions[enemy].k, me); assert.ok(G.log.some((e) => e.k === 'lg_conquer' && e.a[0] === me)); ok('tap an enemy neighbour to attack (odds shown, conquest logged in the chronicle)');
+  kv2 = w.document.getElementById('view'); const t0 = G.turn; $$('button', kv2).find((b) => b.textContent === A.t('kg_end')).click(); assert.equal(G.turn, t0 + 1); assert.equal(G.ap, G.apMax); ok('end turn: six AI rulers move, income paid, actions refilled');
+  kv2 = w.document.getElementById('view'); const dipBtn = $$('button', kv2).find((b) => b.textContent === A.t('kg_propose') && !b.disabled); dipBtn.click(); assert.ok(G.log.some((e) => e.k === 'lg_ally_yes' || e.k === 'lg_ally_no')); ok('diplomacy: alliance proposal answered by the learned trust model');
+  const h0 = A.S.history.length, games0 = S.L.games; kv2 = w.document.getElementById('view'); $$('button', kv2).find((b) => b.textContent === A.t('kg_abandon')).click(); await sleep(20);
+  assert.ok(G.over && G.recorded && S.L.games === games0 + 1); assert.equal(A.S.history.length, h0 + 1); assert.equal(A.S.history.at(-1).skill, 'strategy'); assert.equal(A.brain().k.strategy.n >= 1, true);
+  kv2 = w.document.getElementById('view'); assert.ok(kv2.textContent.includes(A.t('kg_again'))); ok('game over: AI learns from the game, score saved to the Kingdom of Strategy and fed to the brain');
+  $$('button', kv2).find((b) => b.textContent === A.t('kg_again')).click(); assert.equal(A.S.realm.game, null); assert.ok(S.games.length === 1);
   assert.equal(A.S.errors.length, 0, JSON.stringify(A.S.errors)); assert.deepEqual([...(A.missing || [])], []); ok('no runtime errors and no missing translations after all flows');
   console.log(n + ' smoke checks passed'); process.exit(0);
 })().catch((e) => { console.error('SMOKE FAIL', e); process.exit(1); });

@@ -1,6 +1,6 @@
 {
   "name": "bene-gesserit",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "BENE GESSERIT \u2014 Autonomous Intelligence System (PWA + Android wrapper)",
   "scripts": {

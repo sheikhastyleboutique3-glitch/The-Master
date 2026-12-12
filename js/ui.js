@@ -9,7 +9,7 @@
     v: 1, lang: 'ar', name: '', onboarded: false, history: [], memory: [], goals: [],
     prefs: { retentionDays: 365, speak: false, rate: 1, pitch: 1, voice: { ar: '', en: '', fr: '' }, haptics: true, vault: false, aiSpeech: false },
     srs: {},
-    flags: { adaptive2: false, strictFillers: false, spacedReview: false },
+    flags: { adaptive2: false, strictFillers: false, spacedReview: false, brainDifficulty: false },
     evo: { autoDiscovery: false, autoExperiment: false, proposals: [], versions: [], lastDiscovery: 0 },
     net: { enabled: { openalex: true, wikipedia: true, huggingface: true, ai: true, models: true, webhooks: true }, limits: { openalex: 50, wikipedia: 50, huggingface: 50, ai: 100, models: 5, webhooks: 100 }, usage: {}, log: [], searches: [] },
     providers: [], roles: {}, reports: [], audit: [], errors: [], agents: [], chats: [], hooks: [], ui: {},
@@ -216,7 +216,7 @@
     A.save(); A.emit('result', e); return e;
   };
   A.skillScores = (skill) => A.S.history.filter((x) => x.skill === skill).map((x) => x.score);
-  A.diffFor = (ex, boost) => BG.clamp(BG.difficulty(A.skillScores(D.SKILL_OF[ex]), A.S.flags) + (boost || 0), 1, 5);
+  A.diffFor = (ex, boost) => { const bd = A.brainDiff ? A.brainDiff(ex) : null; return BG.clamp((bd || BG.difficulty(A.skillScores(D.SKILL_OF[ex]), A.S.flags)) + (boost || 0), 1, 5); };
   A.skillStats = () => {
     const out = [];
     for (const s of D.SKILLS) {
@@ -244,9 +244,9 @@
   A.ltitle = (l) => l.t[A.S.lang];
 
   /* ---------- router / shell ---------- */
-  const ALL = ['welcome', 'command', 'tutor', 'chat', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
+  const ALL = ['welcome', 'command', 'tutor', 'chat', 'brain', 'kingdoms', 'academy', 'camera', 'voice', 'observe', 'cognitive', 'strategy', 'research', 'evolution', 'analytics', 'hardware', 'network', 'security', 'settings'];
   const MAIN = ['command', 'tutor', 'chat', 'academy', 'analytics'];
-  const ICON = { welcome: '✦', command: '◈', tutor: '🎧', chat: '✉', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
+  const ICON = { welcome: '✦', command: '◈', tutor: '🎧', chat: '✉', brain: '🧠', kingdoms: '♛', academy: '⌬', camera: '◉', voice: '♪', observe: '◎', cognitive: '✧', strategy: '♞', research: '⌕', evolution: '∞', analytics: '▥', hardware: '⌁', network: '⇄', security: '⛨', settings: '⚙' };
   A.go = (name) => { if (location.hash === '#' + name) A.render(); else location.hash = '#' + name; };
   A.view = (titleKey) => {
     const v = document.getElementById('view'); v.replaceChildren();

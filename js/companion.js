@@ -30,6 +30,7 @@
   }
 
   A.botFace = () => buildFace();
+  A.companionSay = (text) => say(text, 'thinking', { silent: true, hold: 7000 });
   function mood(m, ms) {
     if (!face || !MOODS.includes(m)) return; face.setAttribute('data-mood', m);
     clearTimeout(moodT); if (ms) moodT = setTimeout(() => mood('idle'), ms);

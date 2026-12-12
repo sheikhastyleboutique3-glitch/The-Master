@@ -58,6 +58,8 @@
     box.append(h('p', { class: 'greet' }, A.S.name ? t('greet_name', A.S.name) : t('greet')),
       h('button', { class: 'btn gold wide lt-cta', onclick: () => A.go('tutor') }, '🎧 ' + t('lt_cta')),
       h('div', { class: 'tiles' },
+        A.brainSummary ? card(t('bn_tile'), (() => { const p = A.brainSummary().plan[0]; return h('p', {}, '🧠 ' + t('bk_' + p.kingdom) + ' — ' + t('bp_' + p.reason, p.avg, '–')); })(), h('button', { class: 'btn small', onclick: () => A.go('brain') }, t('s_brain'))) : null,
+        card(t('s_kingdoms'), h('p', { class: 'small' }, A.S.realm && A.S.realm.game && !A.S.realm.game.over ? t('kg_tile_on', A.S.realm.game.turn) : t('kg_tile')), h('button', { class: 'btn small', onclick: () => A.go('kingdoms') }, '♛ ' + t('kg_play'))),
         card(t('mission'), h('p', {}, nl ? A.ltitle(nl) : t('mission_free')), h('button', { class: 'btn gold', onclick: () => { if (nl) A.pendingLesson = nl.id; A.go('academy'); } }, t('begin'))),
         card(t('objectives'), ...obj.map(([k, ok]) => h('div', { class: ok ? 'good' : 'muted' }, (ok ? '✓ ' : '○ ') + k))),
         card(t('reviews_due'), (() => { const due = A.dueLessons(); return due.length ? h('div', {}, ...due.slice(0, 4).map((l) => h('button', { class: 'btn small block', onclick: () => { A.pendingLesson = l.id; A.go('academy'); } }, A.ltitle(l)))) : h('p', { class: 'muted' }, t('reviews_none')); })()),
@@ -123,7 +125,7 @@
 
   /* ---- 8. Strategic simulation ---- */
   SC.strategy = () => {
-    const box = A.view('s_strategy'); const lab = h('div', { class: 'card' }); box.append(card(null, h('p', {}, t('st_intro'))), lab); A.runEx(lab, 'strategy', {}, null, () => A.go('strategy'));
+    const box = A.view('s_strategy'); const lab = h('div', { class: 'card' }); box.append(h('button', { class: 'btn gold wide', onclick: () => A.go('kingdoms') }, '♛ ' + t('kg_play')), card(null, h('p', {}, t('st_intro'))), lab); A.runEx(lab, 'strategy', {}, null, () => A.go('strategy'));
   };
 
   /* ---- 9. Research intelligence ---- */
@@ -173,6 +175,7 @@
     if (!A.S.flags.adaptive2 && H.length >= 5) add({ id: 'adaptive2', kind: 'flag', patch: { flags: { adaptive2: true } } });
     if (!A.S.flags.strictFillers && H.filter((x) => x.ex === 'voicelab' && x.mistakes.some((m) => m.k === 'fillers')).length >= 1) add({ id: 'strictFillers', kind: 'flag', patch: { flags: { strictFillers: true } } });
     if (!A.S.flags.spacedReview && H.length >= 3) add({ id: 'spacedReview', kind: 'flag', patch: { flags: { spacedReview: true } } });
+    if (!A.S.flags.brainDifficulty && A.S.brain && Object.values(A.S.brain.k).some((x) => x.n >= 8)) add({ id: 'brainDifficulty', kind: 'flag', patch: { flags: { brainDifficulty: true } } });
     if (!('FaceDetector' in window)) add({ id: 'landmarks', kind: 'manual' });
     if (!A.SR()) add({ id: 'nativeasr', kind: 'manual' });
     if (A.S.errors.length) add({ id: 'bugs', kind: 'manual' });
@@ -349,7 +352,7 @@
         A.S = fresh; A.audit('import', String(data.history.length)); A.save(); A.toast(t('saved')); A.setLang(A.S.lang);
       } catch (x) { A.toast(t('import_bad')); }
     } });
-    box.append(card(t('data'), h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => file.click() }, t('import')), file, h('button', { class: 'btn', onclick: () => { const x = BG.clone(A.S); x.providers = x.providers.map((p) => Object.assign({}, p, { enc: null })); A.download('bene-gesserit-export.json', x); A.audit('export'); } }, t('export')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('reset_q'))) { A.S.history = []; A.S.memory = []; A.S.goals = []; A.S.reports = []; A.audit('profile_reset'); A.save(); A.render(); } } }, t('reset_profile')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('wipe_q'))) { localStorage.removeItem('bg.state.v1'); location.hash = '#welcome'; location.reload(); } } }, t('wipe_all'))), h('p', { class: 'muted small' }, t('export_note')), h('p', { class: 'muted small' }, t('design_note')), h('p', { class: 'small' }, h('a', { href: 'design/tokens.json', target: '_blank' }, 'design/tokens.json'))));
+    box.append(card(t('data'), h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => file.click() }, t('import')), file, h('button', { class: 'btn', onclick: () => { const x = BG.clone(A.S); x.providers = x.providers.map((p) => Object.assign({}, p, { enc: null })); A.download('bene-gesserit-export.json', x); A.audit('export'); } }, t('export')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('reset_q'))) { A.S.history = []; A.S.memory = []; A.S.goals = []; A.S.reports = []; A.S.brain = null; A.audit('profile_reset'); A.save(); A.render(); } } }, t('reset_profile')), h('button', { class: 'btn danger', onclick: async () => { if (await A.confirm(t('wipe_q'))) { localStorage.removeItem('bg.state.v1'); location.hash = '#welcome'; location.reload(); } } }, t('wipe_all'))), h('p', { class: 'muted small' }, t('export_note')), h('p', { class: 'muted small' }, t('design_note')), h('p', { class: 'small' }, h('a', { href: 'design/tokens.json', target: '_blank' }, 'design/tokens.json'))));
     box.append(card(t('about'), kv(t('system_version'), 'v' + A.version()), h('p', { class: 'warn small' }, t('not_diagnosis'))));
   };
 })();

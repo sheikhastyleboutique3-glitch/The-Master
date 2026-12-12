@@ -4,7 +4,7 @@
 
 <br/>
 
-![version](https://img.shields.io/badge/version-1.2.0-c9a24b?style=for-the-badge&labelColor=07070a)
+![version](https://img.shields.io/badge/version-1.3.0-c9a24b?style=for-the-badge&labelColor=07070a)
 ![platform](https://img.shields.io/badge/Android-PWA-c9a24b?style=for-the-badge&logo=android&logoColor=c9a24b&labelColor=07070a)
 ![languages](https://img.shields.io/badge/ar%20·%20en%20·%20fr-RTL%20ready-c9a24b?style=for-the-badge&labelColor=07070a)
 ![build](https://img.shields.io/badge/build%20step-none-c9a24b?style=for-the-badge&labelColor=07070a)
@@ -29,6 +29,14 @@ Most "brain training" apps are games with a score. This one is a curriculum with
 ---
 
 ## ✦ Features
+
+### New in 1.3: a learning Brain and the Seven Kingdoms
+
+**🧠 The Brain**: a learning model on your phone with **7 kingdoms of the mind** (Mind, Memory, Voice, Sight, Strategy, Calm, Mastery). Each kingdom is a small neural network (11 inputs, 8 neurons) trained by gradient descent on every session you finish. Before each session it forecasts your score; afterwards it compares and learns, so its forecast error is an honest out-of-sample measure. It learns your best difficulty (the level forecast to give ~75 % success), your best training hour, and plans what to train next. You can let it set your exercise difficulty (versioned, rollback-able). Agents and the Live Master can read it.
+In tests on a simulated learner, its forecast error fell from about 10 points to 3 as it learned, and it found the learner's true best hour.
+
+**♛ Seven Kingdoms (alpha)**: a turn-based strategy game. You rule one of six kingdoms around the Sun Throne; 21 lands, 40 turns, win with 11 lands. Raise troops, fortify, move, attack, and make alliances. The six AI rulers share one mind trained by **reinforcement learning** (linear Q-learning): they pre-train on 400 practice games, keep learning from every game against you, and remember whether you keep your alliances. Three levels: Novice, Adept, Master. Results count toward your Kingdom of Strategy.
+In tests, training cut a rule-based opponent's wins at Adept from 12 to 4 out of 90 games, while Novice stays beatable.
 
 ### New in 1.2: the Live Master 🎧
 
@@ -107,14 +115,14 @@ Daily and weekly performance, per-skill scores with trends, consistency, milesto
 </tr>
 </table>
 
-### All 17 screens
+### All 19 screens
 
 | | | | | |
 |---|---|---|---|---|
 | ✦ Welcome | ◈ Command Center | 🎧 Live Master | ✉ Conversations | ⌬ Academy |
 | ◉ Camera Lab | ♪ Voice Lab | ◎ Observation Lab | ✧ Cognitive | ♞ Strategy |
 | ⌕ Research | ∞ Evolution | ▥ Analytics | ⌁ Device Diagnostics | ⇄ Network & AI |
-| ⛨ Security | ⚙ Settings | | | |
+| ⛨ Security | ⚙ Settings | 🧠 The Brain | ♛ Seven Kingdoms | |
 
 ---
 
@@ -211,6 +219,8 @@ Proposals can only toggle training-behaviour flags. They cannot touch permission
 |---|---|---|
 | Exercises, scoring, spaced review | ✅ Working | Formulas shown before and after each run |
 | Voice analysis (YIN pitch, pace, fillers, pauses) | ✅ Working | Transcription: browser, Android native, or your AI speech model |
+| Learning Brain (7 kingdoms) | ✅ Working | Small personal model; reliable forecasts after ~10 sessions per kingdom |
+| Seven Kingdoms game (alpha) | ✅ Playable | Balance is early: Adept and Master are hard |
 | Live Master (real-time voice tutor) | ✅ Working | Gemini Live / OpenAI Realtime need your API key; the offline teacher needs nothing |
 | Master voice and live voice conversation | ✅ Working | Quality depends on installed Android voices |
 | Conversations, agents, tool use, attachments | ✅ Working | Full understanding of files and images needs an AI provider you add |
@@ -251,11 +261,11 @@ Ranked by `0.35 usefulness + 0.25 feasibility + 0.25 safety + 0.15 performance`.
 ## ✦ Quality
 
 ```bash
-node tests/core.test.js                                   # 21 logic and i18n checks
-npm i --no-save jsdom@25.0.1 && node tests/smoke.jsdom.js # 75 headless UI checks (also run in CI)
+node tests/core.test.js                                   # 26 logic and i18n checks
+npm i --no-save jsdom@25.0.1 && node tests/smoke.jsdom.js # 87 headless UI checks (also run in CI)
 ```
 
-Covers: all 17 screens, the four Live Master engines (mocked WebSocket / WebRTC / streaming), in three languages, the companion robot, agent tool calls, attachments, webhooks, vault lock/unlock, native-plugin paths, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
+Covers: all 19 screens, the Brain's learning and the Seven Kingdoms AI's measured improvement, the four Live Master engines (mocked WebSocket / WebRTC / streaming), in three languages, the companion robot, agent tool calls, attachments, webhooks, vault lock/unlock, native-plugin paths, exercise completion, saved progress, level unlocking, research labelling, key encryption, consent gates, microphone shutdown on navigation, sandbox isolation, rollback, and audit logging.
 **Not yet covered:** real camera and microphone on the HONOR 400, text-to-speech voice quality, and visual review on device.
 
 ---
@@ -269,7 +279,7 @@ Tokens for Figma (Tokens Studio format) are in [`design/tokens.json`](design/tok
 bene-gesserit/
 ├── index.html · sw.js · manifest.webmanifest
 ├── css/app.css
-├── js/        i18n · core · data · ui · exercises · labs · vision · screens · agents · companion · voicedata · tutor · main
+├── js/        i18n · core · brain · kingdoms · data · ui · exercises · labs · vision · screens · agents · companion · voicedata · tutor · realms · main
 ├── native/    Android sensor plugin (Java)
 ├── scripts/   build helpers (www, MediaPipe bundling, Android patch)
 ├── design/    tokens.json
@@ -287,6 +297,8 @@ bene-gesserit/
 - واجهة عربية (من اليمين إلى اليسار) وإنجليزية وفرنسية.
 - أكاديمية من 4 مستويات و16 درسًا، وكل درس يعرض هدفه وتفسيره العلمي ومعادلة تقييمه.
 - مختبر صوت يقيس السرعة والوقفات وكلمات الحشو، ولا يخزّن أي تسجيل.
+- **الدماغ 🧠**: نموذج يتعلم منك على الهاتف بسبع ممالك للعقل، يتوقع درجتك ويختار الصعوبة والساعة الأنسب ويخطط تدريبك.
+- **الممالك السبع ♛**: لعبة استراتيجية (نسخة ألفا) فيها ستة حكّام آليين يتعلمون من كل لعبة ويتذكرون وفاءك بالتحالفات.
 - **المعلّم الحي 🎧**: يتحدث معك مباشرة بصوته ويسمعك ويعلّمك كمدرّب حي (Gemini Live أو OpenAI Realtime)، ويعمل أيضًا دون إنترنت بدروس وتمارين صوتية.
 - محادثات مع المعلّم و6 وكلاء متخصصين أو وكلاء تنشئهم بنفسك، مع إرفاق الملفات والصور، ومحادثة صوتية دون استخدام اليدين، ورؤية عبر الكاميرا بإذنك.
 - روبوت صغير متحرك في كل الشاشات بتعابير مختلفة، يتفاعل مع نتائجك ويذكّرك يوميًا في تطبيق أندرويد.

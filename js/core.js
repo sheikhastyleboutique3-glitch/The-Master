@@ -1,7 +1,7 @@
 /* BENE GESSERIT core: pure logic (no DOM). Works in browser (window.BG) and Node (module.exports). */
 (function (root) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);

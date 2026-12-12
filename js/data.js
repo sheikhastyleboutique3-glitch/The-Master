@@ -3,7 +3,7 @@
   'use strict';
   const L = (en, ar, fr) => ({ en, ar, fr });
 
-  const SKILL_OF = { schulte: 'attention', breathing: 'regulation', digitspan: 'memory', nback: 'memory', stroop: 'flexibility', pattern: 'reasoning', observe: 'observation', voicelab: 'voice', shadow: 'voice', strategy: 'strategy', combo: 'integrated', calib: 'selfawareness', project: 'mastery', balance: 'balance', camera: 'nonverbal', tutor: 'integrated' };
+  const SKILL_OF = { schulte: 'attention', breathing: 'regulation', digitspan: 'memory', nback: 'memory', stroop: 'flexibility', pattern: 'reasoning', observe: 'observation', voicelab: 'voice', shadow: 'voice', strategy: 'strategy', combo: 'integrated', calib: 'selfawareness', project: 'mastery', balance: 'balance', camera: 'nonverbal', tutor: 'integrated', kingdoms: 'strategy' };
   const SKILLS = ['attention', 'regulation', 'memory', 'flexibility', 'reasoning', 'observation', 'voice', 'strategy', 'integrated', 'selfawareness', 'mastery', 'balance', 'nonverbal'];
   const COGNITIVE = ['schulte', 'digitspan', 'stroop', 'pattern', 'nback', 'breathing'];
   const COLORS = [{ id: 'red', hex: '#e0453a' }, { id: 'green', hex: '#3fae5a' }, { id: 'blue', hex: '#3b82f6' }, { id: 'yellow', hex: '#e8c547' }];
@@ -145,7 +145,7 @@
     { id: 'prosody', status: 'done', n: L('Richer vocal metrics', 'مقاييس صوتية أغنى', 'Métriques vocales enrichies'), sc: { use: 3, feas: 3, safe: 4, perf: 3 }, hw: 'Microphone', api: 'Web Audio, YIN pitch tracker', models: 'None (signal processing)', cx: 'Medium', cost: 'Free', priv: 'Local; metrics are descriptive, not emotion or honesty claims', benefit: 'More accurate pitch and rhythm feedback', test: 'Synthetic tones and reference recordings' },
   ];
 
-  const PROPOSAL_FLAGS = ['adaptive2', 'strictFillers', 'spacedReview'];
+  const PROPOSAL_FLAGS = ['adaptive2', 'strictFillers', 'spacedReview', 'brainDifficulty'];
 
   window.BGDATA = { SKILL_OF, SKILLS, COGNITIVE, COLORS, LESSONS, EXINFO, OBS, CLARIFY, SCEN, ROADMAP, PROPOSAL_FLAGS };
 })();
